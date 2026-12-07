@@ -39,7 +39,8 @@
 		"psr/http-factory": "^1",
 		"psr/http-message": "^1|^2",
         "ext-simplexml": "*",
-        "ext-mbstring": "*"
+        "ext-mbstring": "*",
+		"n2n/n2n-util-crypt": "~7.5.0"
     },
 	"autoload" : {
 		"psr-4" : {

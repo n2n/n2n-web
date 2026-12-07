@@ -30,12 +30,20 @@ use n2n\cache\CacheStore;
 use n2n\cache\impl\fs\FileCacheStore;
 use n2n\util\DateUtils;
 use n2n\cache\CharacteristicsList;
+use n2n\util\crypt\TokenUtils;
 
+/**
+ * Session backed by PHP's native session handling ($_SESSION). Session data is stored on the server
+ * (PHP session save path or a {@see CacheStore}); the client only holds the session id in a cookie.
+ * Because the session id is sent automatically by the browser, a CSRF token is provided via
+ * {@see self::getCsrfToken()}.
+ */
 class VarsSession implements Session {
 // 	const ID_OVERWRITING_GET_PARAM = '_osid';
 	const SESSION_CONTEXT_KEY = 'sessionContext';
 	const SESSION_COOKIE_SUFFIX = 'Sess';
 	const SESSION_VALIDATED_KEY = 'validated';
+	const CSRF_TOKEN_KEY = 'csrfToken';
 
 	private bool $started = false;
 	private ?CacheStore $saveCacheStore = null;
@@ -150,6 +158,9 @@ class VarsSession implements Session {
 			$_SESSION[$this->applicationName][self::SESSION_CONTEXT_KEY] = array();
 		}
 
+		if (!isset($_SESSION[$this->applicationName][self::CSRF_TOKEN_KEY])) {
+			$_SESSION[$this->applicationName][self::CSRF_TOKEN_KEY] = TokenUtils::randomToken(32);
+		}
 	}
 
 	/**
@@ -173,7 +184,7 @@ class VarsSession implements Session {
 	 * @return bool
 	 */
 	public function isSecure(): ?bool {
-		return $this->sameSite;
+		return $this->secure;
 	}
 
 	/**
@@ -281,6 +292,12 @@ class VarsSession implements Session {
 		}
 
 		return StringUtils::unserialize($_SESSION[$this->applicationName][self::SESSION_CONTEXT_KEY][(string) $module][$key]);
+	}
+
+	function getCsrfToken(): ?string {
+		$this->ensureStarted();
+
+		return $_SESSION[$this->applicationName][self::CSRF_TOKEN_KEY];
 	}
 }
 

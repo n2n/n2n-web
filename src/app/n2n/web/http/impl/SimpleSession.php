@@ -32,6 +32,7 @@ class SimpleSession implements Session {
 	
 	private $applicationName;
 	private $data = [];
+	private ?string $csrfToken = null;
 	
 	/**
 	 * 
@@ -133,5 +134,14 @@ class SimpleSession implements Session {
 	}
 
 	function close(): void {
+	}
+
+	function setCsrfToken(?string $csrfToken): static {
+		$this->csrfToken = $csrfToken;
+		return $this;
+	}
+
+	function getCsrfToken(): ?string {
+		return $this->csrfToken;
 	}
 }

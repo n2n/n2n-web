@@ -56,6 +56,12 @@ interface Session extends LookupSession {
 	public function remove(string $namespace, string $key): void;
 
 	function close(): void;
+
+	/**
+	 * If the session requires a coss site request forgery token to be save for put/post/delete requests (cookie based
+	 * sessions) the current token is returned here. Otherwise null is returned.
+	 */
+	function getCsrfToken(): ?string;
 	
 //	/**
 //	 *
