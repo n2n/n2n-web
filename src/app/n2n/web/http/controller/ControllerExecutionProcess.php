@@ -25,6 +25,7 @@ use n2n\web\http\StatusException;
 use n2n\web\http\Response;
 use n2n\web\http\ForbiddenException;
 use n2n\web\http\controller\impl\ControllingUtils;
+use n2n\util\type\TypeUtils;
 
 /**
  * Executes a {@link Controller}: runs the controller interceptors, the prepare methods, the matching action methods
@@ -85,7 +86,8 @@ class ControllerExecutionProcess {
 		$controllerInterceptors = $this->interpreter->findControllerInterceptors();
 		if (!empty($controllerInterceptors)) {
 			if (!$this->csrfSettled && !$this->interpreter->isCsrfProtectionDisabledForController()) {
-				throw new ForbiddenException('CSRF protection not settled.');
+				throw new ForbiddenException('CSRF protection not settled. Could not execute '
+						. get_class(current($controllerInterceptors)));
 			}
 
 			if (!$this->cu->intercept(...$controllerInterceptors)) {
@@ -137,7 +139,8 @@ class ControllerExecutionProcess {
 
 		foreach ($invokerInfos as $invokerInfo) {
 			if (!$invokerInfo->isCsrfProtectionDisabled()) {
-				throw new ForbiddenException('CSRF protection not settled.');
+				throw new ForbiddenException('CSRF protection not settled. Could not execute:'
+						. TypeUtils::prettyReflMethName($invokerInfo->getInvoker()->getMethod()));
 			}
 		}
 	}
