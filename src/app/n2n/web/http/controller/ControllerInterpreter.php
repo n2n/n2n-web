@@ -438,7 +438,7 @@ class ControllerInterpreter {
 	 * @return InvokerInfo|null
 	 */
 	private function findNotFoundMethod() {
-		if (null !== ($method = $this->getMethod(self::NOT_FOUND_METHOD_NAME))) {
+		if (null !== ($method = $this->getMethod(self::NOT_FOUND_METHOD_NAME, true))) {
 			return $this->invokerFactory->createNonMagic($method);
 		}
 		return null;

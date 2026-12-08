@@ -23,6 +23,7 @@ use n2n\web\http\controller\mock\csrf\CsrfDisabledControllerMock;
 use n2n\web\http\controller\mock\csrf\CsrfReenabledControllerMock;
 use n2n\web\http\controller\mock\csrf\CsrfInterceptedControllerMock;
 use n2n\web\http\controller\mock\csrf\InterceptorMock;
+use n2n\web\http\controller\mock\csrf\CsrfDisabledNotFoundControllerMock;
 use n2n\core\container\N2nContext;
 use n2n\l10n\N2nLocale;
 use n2n\util\uri\Url;
@@ -160,6 +161,22 @@ class ControllerExecutionProcessTest extends TestCase {
 		$this->expectException(ForbiddenException::class);
 		try {
 			$this->createProcess($controller, ['unknown'], false)->execute();
+		} finally {
+			$this->assertEquals([], $controller->calls);
+		}
+	}
+
+	function testCsrfNotSettledDisabledNotFoundInvoked() {
+		$controller = new CsrfDisabledNotFoundControllerMock();
+		$this->assertTrue($this->createProcess($controller, ['unknown'], false)->execute());
+		$this->assertEquals(['notFound'], $controller->calls);
+	}
+
+	function testCsrfNotSettledDisabledNotFoundButProtectedMainRejected() {
+		$controller = new CsrfDisabledNotFoundControllerMock();
+		$this->expectException(ForbiddenException::class);
+		try {
+			$this->createProcess($controller, ['protected'], false)->execute();
 		} finally {
 			$this->assertEquals([], $controller->calls);
 		}
