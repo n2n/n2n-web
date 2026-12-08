@@ -58,6 +58,9 @@ abstract class ControllerAdapter extends ObjectAdapter implements Controller, Lo
 	/* (non-PHPdoc)
 	 * @see \n2n\web\http\controller\Controller::execute()
 	 */
+	/**
+	 * @throws StatusException
+	 */
 	public final function execute(ControllerContext $controllerContext): bool {
 		$outputBuffer = $this->startBuffer($controllerContext);
 
@@ -79,11 +82,11 @@ abstract class ControllerAdapter extends ObjectAdapter implements Controller, Lo
 				return true;
 			}
 
-			$prepareInvokers = $interpreter->interpret(ControllerInterpreter::DETECT_PREPARE_METHOD);
-			foreach ($prepareInvokers as $prepareInvoker) {
-				$this->cu()->setInvokerInfo($prepareInvoker);
-				if ($this->intercept(...$prepareInvoker->getInterceptors())) {
-					$prepareInvoker->getInvoker()->invoke($this);
+			$prepareInvokerInfos = $interpreter->interpret(ControllerInterpreter::DETECT_PREPARE_METHOD);
+			foreach ($prepareInvokerInfos as $prepareInvokerInfo) {
+				$this->cu()->setInvokerInfo($prepareInvokerInfo);
+				if ($this->intercept(...$prepareInvokerInfo->getInterceptors())) {
+					$prepareInvokerInfo->getInvoker()->invoke($this);
 				} else {
 					$this->endBuffer($outputBuffer, true);
 					return true;

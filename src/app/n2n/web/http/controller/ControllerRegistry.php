@@ -35,6 +35,8 @@ use n2n\web\http\SubsystemRule;
 use n2n\web\http\Supersystem;
 use n2n\core\config\RoutingConfig;
 use n2n\core\config\routing\ControllerDef;
+use n2n\web\dispatch\DispatchContext;
+use n2n\web\http\Method;
 
 class ControllerRegistry {
 
@@ -65,7 +67,10 @@ class ControllerRegistry {
 		}
 
 		$controllingPlanFactory = new ControllingPlanFactory($contextN2nLocales,
-				$this->webConfig->isPayloadCachingEnabled(), $this->webConfig->isViewCachingEnabled());
+				$this->webConfig->isPayloadCachingEnabled(), $this->webConfig->isViewCachingEnabled(),
+				($this->webConfig->isRequestCsrfTokenEnabled()
+						? new CsrfTokenVerifier($this->webConfig->getRequestCsrfTokenHeaderName())
+						: null));
 
 		$subsystemRuleName = $subsystemRule?->getName();
 		$subsystemName = $subsystemRule?->getSubsystem()->getName();
@@ -134,7 +139,7 @@ class ControllingPlanFactory {
 	private $mainPathPatterns = array();
 
 	public function __construct(\ArrayObject $contextN2nLocales, public bool $payloadCachingEnabled = true,
-			public bool $viewCachingEnabled = true) {
+			public bool $viewCachingEnabled = true, public ?CsrfTokenVerifier $csrfTokenVerifier = null) {
 		$this->contextN2nLocales = $contextN2nLocales;
 		$this->pathPatternCompiler = new PathPatternCompiler();
 		$this->pathPatternCompiler->addPlaceholder(self::LOCALE_PLACEHOLDER,
@@ -142,14 +147,12 @@ class ControllingPlanFactory {
 	}
 
 	/**
-	 * @param N2nContext $n2nContext
+	 * @param HttpContext $httpContext
 	 * @param Path $cmdPath
-	 * @param string $subsystemName
-	 * @return \n2n\web\http\controller\ControllingPlan
+	 * @return ControllingPlan
 	 */
 	public function createControllingPlan(HttpContext $httpContext, Path $cmdPath): ControllingPlan {
 		$controllingPlan = new ControllingPlan($httpContext);
-
 		$n2nContext = $httpContext->getN2nContext();
 
 		$this->applyPrecaches($controllingPlan, $n2nContext, $cmdPath);
@@ -214,7 +217,7 @@ class ControllingPlanFactory {
 	 * @param N2nContext $n2nContext
 	 * @param Path $cmdPath
 	 */
-	private function applyFilters($controllingPlan, $n2nContext, $cmdPath) {
+	private function applyFilters($controllingPlan, $n2nContext, $cmdPath): void {
 		foreach ($this->filterControllerDefs as $key => $filterControllerDef) {
 			if (!isset($this->filterPathPatterns[$key])) {
 				$this->filterPathPatterns[$key] = $this->pathPatternCompiler

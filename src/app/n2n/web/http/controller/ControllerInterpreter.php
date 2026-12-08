@@ -37,6 +37,7 @@ use n2n\web\http\attribute\Post;
 use n2n\web\http\attribute\Delete;
 use n2n\web\http\attribute\Consums;
 use n2n\web\http\attribute\Intercept;
+use n2n\web\http\attribute\CsrfProtectionDisabled;
 use n2n\util\magic\MagicContext;
 use n2n\util\magic\MagicObjectUnavailableException;
 use n2n\util\type\TypeUtils;
@@ -79,7 +80,7 @@ class ControllerInterpreter {
 	 * @param int $detectOptions
 	 * @return InvokerInfo[]
 	 */
-	public function interpret(int $detectOptions = self::DETECT_ALL) {
+	public function interpret(int $detectOptions = self::DETECT_ALL): array {
 		$invokers = array();
 		
 		if ($detectOptions & self::DETECT_PREPARE_METHOD
@@ -102,7 +103,9 @@ class ControllerInterpreter {
 		}
 		
 		foreach ($invokers as $invoker) {
-			$invoker->setInterceptors($this->findInterceptors($invoker->getInvoker()->getMethod()));
+			$method = $invoker->getInvoker()->getMethod();
+			$invoker->setInterceptors($this->findInterceptors($method));
+			$invoker->setCsrfProtectionDisabled($this->isCsrfProtectionDisabled($method));
 		}
 		
 		return $invokers;
@@ -116,7 +119,9 @@ class ControllerInterpreter {
 
 		$invokerInfo = $this->invokerFactory->createFullMagic($method, $this->invokerFactory->getCmdPath());
 		if ($invokerInfo === null) return null;
-	
+
+		$invokerInfo->setCsrfProtectionDisabled($this->isCsrfProtectionDisabled($method));
+
 		return $invokerInfo;
 	}
 	
@@ -144,6 +149,7 @@ class ControllerInterpreter {
 		
 		$this->rejectPathAnnos($method);
 		$this->rejectHttpMethodAnnos($method);
+		$this->rejectCsrfAnnos($method);
 		
 		return $method;
 	}
@@ -163,6 +169,19 @@ class ControllerInterpreter {
 		throw $this->createInvalidAnnoException($attr);
 	}
 	
+	/**
+	 * @param \ReflectionMethod $method
+	 */
+	private function rejectCsrfAnnos(\ReflectionMethod $method) {
+		$attributeSet = ReflectionContext::getAttributeSet($method->getDeclaringClass());
+
+		$attr = $attributeSet->getMethodAttribute($method->getName(), CsrfProtectionDisabled::class);
+
+		if ($attr === null) return;
+
+		throw $this->createInvalidAnnoException($attr);
+	}
+
 	/**
 	 * @param \ReflectionMethod $method
 	 */
@@ -447,6 +466,36 @@ class ControllerInterpreter {
 	    if ($interceptAttr === null) return [];
 	    
 	    return $this->interceptorFactory->createByAttribute($interceptAttr);
+	}
+
+	/**
+	 * CSRF protection is disabled if the method or the controller class (or one of its parent classes) is annotated
+	 * with {@link CsrfProtectionDisabled}.
+	 */
+	private function isCsrfProtectionDisabled(\ReflectionFunctionAbstract $method): bool {
+		$attributeSet = ReflectionContext::getAttributeSet($method->getDeclaringClass());
+		$attr = $attributeSet->getMethodAttribute($method->getName(), CsrfProtectionDisabled::class);
+		if ($attr !== null) {
+			return $attr->getInstance()->isDisabled();
+		}
+
+		return $this->isCsrfProtectionDisabledForController();
+	}
+
+	/**
+	 * @return bool value of the {@link CsrfProtectionDisabled} attribute of the controller class or, if not annotated,
+	 * of the closest parent class which is annotated. false if no class is annotated.
+	 */
+	public function isCsrfProtectionDisabledForController(): bool {
+		$class = $this->class;
+		do {
+			$attr = ReflectionContext::getAttributeSet($class)->getClassAttribute(CsrfProtectionDisabled::class);
+			if ($attr !== null) {
+				return $attr->getInstance()->isDisabled();
+			}
+		} while (false !== ($class = $class->getParentClass()));
+
+		return false;
 	}
 }
 

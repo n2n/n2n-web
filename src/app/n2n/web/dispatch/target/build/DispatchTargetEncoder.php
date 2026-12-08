@@ -80,7 +80,13 @@ class DispatchTargetEncoder {
 	}
 	
 	private function buildDispatchTargetArray(DispatchTarget $dispatchTarget) {
-		return array(Prop::KEY_DISPATCH_CLASS_NAME => $dispatchTarget->getDispatchClassName());
+		$props = array(Prop::KEY_DISPATCH_CLASS_NAME => $dispatchTarget->getDispatchClassName());
+
+		if ($dispatchTarget->csrfToken !== null) {
+			$props[Prop::KEY_CSRF_TOKEN_NAME] = $dispatchTarget->csrfToken;
+		}
+
+		return $props;
 	}
 	
 	private function buildArray(TargetItem $targetItem, PropertyPath $propertyPath) {

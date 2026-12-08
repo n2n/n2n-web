@@ -63,8 +63,11 @@ class DispatchTargetExtractor {
 	public function getExecutedMethodName() {
 		return $this->executedMethodName;
 	}
-	
-	public function extractDispatchTarget() {
+
+	/**
+	 * @throws CorruptedDispatchException
+	 */
+	public function extractDispatchTarget(): ?DispatchTarget {
 		$code = ParamHandler::extractDispatchTargetCode($this->params);
 		if ($code === null) return null;
 		
@@ -74,7 +77,15 @@ class DispatchTargetExtractor {
 		}
 		
 		$this->dispatchTarget = new DispatchTarget($props[Prop::KEY_DISPATCH_CLASS_NAME]);
-		
+
+		if (isset($props[Prop::KEY_CSRF_TOKEN_NAME])) {
+			if (!is_string($props[Prop::KEY_CSRF_TOKEN_NAME])) {
+				throw $this->createException('Invalid csrf token.');
+			}
+
+			$this->dispatchTarget->csrfToken = $props[Prop::KEY_CSRF_TOKEN_NAME];
+		}
+
 		$codes = null;
 		try {
 			$codes = ParamHandler::extractPropertyTargetCodes($this->params);

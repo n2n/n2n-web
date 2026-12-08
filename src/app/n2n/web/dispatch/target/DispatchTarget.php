@@ -32,13 +32,14 @@ class DispatchTarget {
 	private $dispatchClassName;
 	private $objectItem;
 // 	private $methodItems;
+	public ?string $csrfToken = null;
 	
 	/**
 	 * @param string $dispatchableClassName
 	 * @param bool $unbounded
 	 */
-	public function __construct($dispatchableClassName) {
-		$this->dispatchClassName = (string) $dispatchableClassName;
+	public function __construct(string $dispatchableClassName) {
+		$this->dispatchClassName = $dispatchableClassName;
 		$this->objectItem = new ObjectItem(new PropertyPath(array()));
 // 		$this->methodItems = array();
 	}

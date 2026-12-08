@@ -28,6 +28,7 @@ class Prop {
 	const KEY_METHOD_NAME = 'mn';
 	const KEY_VALUE = 'v';
 	const KEY_DISPATCH_CLASS_NAME = 'dcn';
+	const KEY_CSRF_TOKEN_NAME = 'ct';
 	
 	const TYPE_PROPERTY = 'p';
 	const TYPE_ARRAY = 'a';
