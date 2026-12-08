@@ -63,7 +63,8 @@ class WebN2nExtension implements ConfigN2nExtension {
 		}
 
 		$appConfig = $appN2nContext->getAppConfig();
-		$session = new VarsSession($appConfig->general()->getApplicationName());
+		$session = new VarsSession($appConfig->general()->getApplicationName(),
+				csrfTokenCookieName: $appConfig->web()->getSessionCsrfTokenCookieName());
 
 		if ($appConfig->web()->getSessionSaveMode() === SessionSaveMode::APPCACHE) {
 			$session->setSaveCacheStore($appN2nContext->getAppCache()->lookupCacheStore(VarsSession::class, true));

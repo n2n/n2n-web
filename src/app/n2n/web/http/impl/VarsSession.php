@@ -54,9 +54,12 @@ class VarsSession implements Session {
 	 * @param bool $sameSite
 	 * @param FsPath|null $phpSessionDirFsPath
 	 * @param bool|null $secure
+	 * @param string|null $csrfTokenCookieName if set, the csrf token is also sent as a cookie with this name which
+	 * 		is readable by JavaScript (e.g. for Angular). Null disables the cookie.
 	 */
 	public function __construct(private string $applicationName, private ?bool $sameSite = null,
-			private ?FsPath $phpSessionDirFsPath = null, private ?bool $secure = true) {
+			private ?FsPath $phpSessionDirFsPath = null, private ?bool $secure = true,
+			private ?string $csrfTokenCookieName = null) {
 	}
 
 	function setSaveDirFsPath(?FsPath $saveDirFsPath): static {
@@ -131,6 +134,8 @@ class VarsSession implements Session {
 		} elseif ($this->sameSite === false) {
 			$cookieParams['SameSite'] = 'None';
 			$cookieParams['Secure'] = true;
+		} else {
+			$cookieParams['SameSite'] = 'Lax';
 		}
 
 		session_set_cookie_params($cookieParams);
@@ -161,6 +166,44 @@ class VarsSession implements Session {
 		if (!isset($_SESSION[$this->applicationName][self::CSRF_TOKEN_KEY])) {
 			$_SESSION[$this->applicationName][self::CSRF_TOKEN_KEY] = TokenUtils::randomToken(32);
 		}
+
+		if ($this->csrfTokenCookieName !== null) {
+			$this->sendCsrfTokenCookie($this->csrfTokenCookieName);
+		}
+	}
+
+	/**
+	 * Sends the csrf token as a cookie readable by JavaScript. The cookie is only sent if the client does not
+	 * already hold the current token, so that not every response contains a Set-Cookie header. It is always a
+	 * browser-session cookie (no expires); if it gets lost, it is resent on the next request using the session.
+	 * Path, domain, secure and SameSite are taken over from the session cookie.
+	 */
+	private function sendCsrfTokenCookie(string $cookieName): void {
+		$csrfToken = $_SESSION[$this->applicationName][self::CSRF_TOKEN_KEY];
+
+		if (($_COOKIE[$cookieName] ?? null) === $csrfToken) {
+			return;
+		}
+
+		$sessionCookieParams = session_get_cookie_params();
+
+		setcookie($cookieName, $csrfToken, [
+			'path' => $sessionCookieParams['path'],
+			'domain' => $sessionCookieParams['domain'],
+			'secure' => $sessionCookieParams['secure'],
+			'httponly' => false,
+			'samesite' => $sessionCookieParams['samesite']
+		]);
+	}
+
+	function getCsrfTokenCookieName(): ?string {
+		return $this->csrfTokenCookieName;
+	}
+
+	function setCsrfTokenCookieName(?string $csrfTokenCookieName): static {
+		$this->ensureNotStarted();
+		$this->csrfTokenCookieName = $csrfTokenCookieName;
+		return $this;
 	}
 
 	/**
