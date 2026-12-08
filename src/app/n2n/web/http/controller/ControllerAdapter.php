@@ -22,7 +22,6 @@
 namespace n2n\web\http\controller;
 
 use n2n\web\http\StatusException;
-use n2n\web\http\Response;
 use n2n\reflection\ObjectAdapter;
 use n2n\web\http\controller\impl\ControllingUtilsTrait;
 use n2n\context\Lookupable;
@@ -70,75 +69,20 @@ abstract class ControllerAdapter extends ObjectAdapter implements Controller, Lo
 				$request->getMethod(), $request->getQuery(), $request->getPostQuery(),
 				$request->getAcceptRange(), $this->getN2nContext());
 		$invokerFactory->setConstantValues($controllerContext->getParams());
+
 		$interpreter = new ControllerInterpreter(new \ReflectionClass($this), $invokerFactory,
-				new InterceptorFactory($controllerContext->getControllingPlan()->getHttpContext()->getN2nContext()));
-		
-		$this->resetCacheControl();
+				new InterceptorFactory($this->getN2nContext()));
 
-		$caughtStatusException = null;
+		$process = new ControllerExecutionProcess($this->cu(), $interpreter, $this);
+
 		try {
-			if (!$this->intercept(...$interpreter->findControllerInterceptors())) {
-				$this->endBuffer($outputBuffer, true);
-				return true;
-			}
-
-			$prepareInvokerInfos = $interpreter->interpret(ControllerInterpreter::DETECT_PREPARE_METHOD);
-			foreach ($prepareInvokerInfos as $prepareInvokerInfo) {
-				$this->cu()->setInvokerInfo($prepareInvokerInfo);
-				if ($this->intercept(...$prepareInvokerInfo->getInterceptors())) {
-					$prepareInvokerInfo->getInvoker()->invoke($this);
-				} else {
-					$this->endBuffer($outputBuffer, true);
-					return true;
-				}
-			}
-
-			$invokerInfos = $interpreter->interpret(ControllerInterpreter::DETECT_ALL & ~ ControllerInterpreter::DETECT_PREPARE_METHOD);
-			if (!empty($invokerInfos)) {
-				foreach ($invokerInfos as $invokerInfo) {
-					$this->cu()->setInvokerInfo($invokerInfo);
-					
-					if (!$this->intercept(...$invokerInfo->getInterceptors())) continue;
-
-					$invokerInfo->getInvoker()->invoke($this);
-				}
-
-				$this->endBuffer($outputBuffer, true);
-				return true;
-			}
+			$result = $process->execute();
 		} catch (StatusException $e) {
-			$caughtStatusException = $e;
-		}
-		
-		if (empty($invokerInfos) || ($caughtStatusException !== null
-				&& $caughtStatusException->getStatus() == Response::STATUS_404_NOT_FOUND)) {
-			try {
-				$notFoundInvokers = $interpreter->interpret(ControllerInterpreter::DETECT_NOT_FOUND_METHOD);
-				
-				if (!empty($notFoundInvokers)) {
-					foreach ($notFoundInvokers as $invokerInfo) {
-						$this->cu()->setInvokerInfo($invokerInfo);
-						
-						if (!$this->intercept(...$invokerInfo->getInterceptors())) continue;
-						
-						$invokerInfo->getInvoker()->invoke($this);
-						$caughtStatusException = null;
-					}
-
-					$this->endBuffer($outputBuffer, true);
-					return true;
-				}
-			} catch (StatusException $e) {
-				$caughtStatusException = $e;
-			}
-		}
-
-		if ($caughtStatusException !== null) {
 			$this->endBuffer($outputBuffer, true);
-			throw $caughtStatusException;
+			throw $e;
 		}
 
 		$this->endBuffer($outputBuffer, true);
-		return false;
+		return $result;
 	}
 }
