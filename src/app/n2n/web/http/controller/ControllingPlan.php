@@ -52,6 +52,12 @@ class ControllingPlan {
 	private $onMainStartClosures = [];
 
 	/**
+	 * true if the CSRF protection is settled for the current request (CSRF token verified, safe http method or
+	 * CSRF protection disabled). Controllers which don't disable CSRF protection reject the request if false.
+	 */
+	public bool $csrfSettled = true;
+
+	/**
 	 * @param N2nContext $n2nContext
 	 */
 	function __construct(HttpContext $httpContext) {

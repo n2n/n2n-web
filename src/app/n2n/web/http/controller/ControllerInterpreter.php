@@ -139,9 +139,10 @@ class ControllerInterpreter {
 	
 	/**
 	 * @param string $methodName
+	 * @param bool $csrfAnnosAllowed if false, the method must not be annotated with {@link CsrfProtectionDisabled}.
 	 * @return NULL|\ReflectionMethod
 	 */
-	private function getMethod(string $methodName) {
+	private function getMethod(string $methodName, bool $csrfAnnosAllowed = false): ?\ReflectionMethod {
 		if (!$this->class->hasMethod($methodName)) return null;
 		
 		$method = $this->class->getMethod($methodName);
@@ -149,7 +150,9 @@ class ControllerInterpreter {
 		
 		$this->rejectPathAnnos($method);
 		$this->rejectHttpMethodAnnos($method);
-		$this->rejectCsrfAnnos($method);
+		if (!$csrfAnnosAllowed) {
+			$this->rejectCsrfAnnos($method);
+		}
 		
 		return $method;
 	}
@@ -157,7 +160,7 @@ class ControllerInterpreter {
 	/**
 	 * @param \ReflectionMethod $method
 	 */
-	private function rejectPathAnnos(\ReflectionMethod $method) {
+	private function rejectPathAnnos(\ReflectionMethod $method): void {
 		$attributeSet = ReflectionContext::getAttributeSet($method->getDeclaringClass());
 		$methodName = $method->getName();
 		
@@ -172,7 +175,7 @@ class ControllerInterpreter {
 	/**
 	 * @param \ReflectionMethod $method
 	 */
-	private function rejectCsrfAnnos(\ReflectionMethod $method) {
+	private function rejectCsrfAnnos(\ReflectionMethod $method): void {
 		$attributeSet = ReflectionContext::getAttributeSet($method->getDeclaringClass());
 
 		$attr = $attributeSet->getMethodAttribute($method->getName(), CsrfProtectionDisabled::class);
@@ -185,7 +188,7 @@ class ControllerInterpreter {
 	/**
 	 * @param \ReflectionMethod $method
 	 */
-	private function rejectHttpMethodAnnos(\ReflectionMethod $method) {
+	private function rejectHttpMethodAnnos(\ReflectionMethod $method): void {
 		$attributeSet = ReflectionContext::getAttributeSet($method->getDeclaringClass());
 		$methodName = $method->getName();
 		
@@ -234,7 +237,7 @@ class ControllerInterpreter {
 	 * @return InvokerInfo
 	 */
 	private function findPrepareMethod() {
-		if (null !== ($method = $this->getMethod(self::PREPARE_METHOD_NAME))) {
+		if (null !== ($method = $this->getMethod(self::PREPARE_METHOD_NAME, true))) {
 			return $this->invokerFactory->createNonMagic($method);
 		}
 		return null;

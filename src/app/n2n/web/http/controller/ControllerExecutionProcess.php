@@ -23,6 +23,7 @@ namespace n2n\web\http\controller;
 
 use n2n\web\http\StatusException;
 use n2n\web\http\Response;
+use n2n\web\http\ForbiddenException;
 use n2n\web\http\controller\impl\ControllingUtils;
 
 /**
@@ -32,7 +33,8 @@ use n2n\web\http\controller\impl\ControllingUtils;
 class ControllerExecutionProcess {
 
 	public function __construct(private ControllingUtils $cu,
-			private ControllerInterpreter $interpreter, private Controller $controller) {
+			private ControllerInterpreter $interpreter, private Controller $controller,
+			private bool $csrfSettled) {
 	}
 
 	/**
@@ -80,11 +82,20 @@ class ControllerExecutionProcess {
 	 * @throws StatusException
 	 */
 	private function execPrepare(): bool {
-		if (!$this->cu->intercept(...$this->interpreter->findControllerInterceptors())) {
-			return false;
+		$controllerInterceptors = $this->interpreter->findControllerInterceptors();
+		if (!empty($controllerInterceptors)) {
+			if (!$this->csrfSettled && !$this->interpreter->isCsrfProtectionDisabledForController()) {
+				throw new ForbiddenException('CSRF protection not settled.');
+			}
+
+			if (!$this->cu->intercept(...$controllerInterceptors)) {
+				return false;
+			}
 		}
 
 		$prepareInvokerInfos = $this->interpreter->interpret(ControllerInterpreter::DETECT_PREPARE_METHOD);
+		$this->ensureCsrfSettled($prepareInvokerInfos);
+
 		foreach ($prepareInvokerInfos as $prepareInvokerInfo) {
 			$this->cu->setInvokerInfo($prepareInvokerInfo);
 			if (!$this->cu->intercept(...$prepareInvokerInfo->getInterceptors())) {
@@ -109,8 +120,26 @@ class ControllerExecutionProcess {
 			return false;
 		}
 
+		$this->ensureCsrfSettled($invokerInfos);
+
 		$this->invokeAll($invokerInfos);
 		return true;
+	}
+
+	/**
+	 * @param InvokerInfo[] $invokerInfos
+	 * @throws ForbiddenException if CSRF protection is not settled and not disabled for one of the passed invokers.
+	 */
+	private function ensureCsrfSettled(array $invokerInfos): void {
+		if ($this->csrfSettled) {
+			return;
+		}
+
+		foreach ($invokerInfos as $invokerInfo) {
+			if (!$invokerInfo->isCsrfProtectionDisabled()) {
+				throw new ForbiddenException('CSRF protection not settled.');
+			}
+		}
 	}
 
 	/**

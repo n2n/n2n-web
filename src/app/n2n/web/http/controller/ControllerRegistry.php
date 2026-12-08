@@ -153,6 +153,7 @@ class ControllingPlanFactory {
 	 */
 	public function createControllingPlan(HttpContext $httpContext, Path $cmdPath): ControllingPlan {
 		$controllingPlan = new ControllingPlan($httpContext);
+		$controllingPlan->csrfSettled = $this->csrfTokenVerifier?->test($httpContext) ?? true;
 		$n2nContext = $httpContext->getN2nContext();
 
 		$this->applyPrecaches($controllingPlan, $n2nContext, $cmdPath);

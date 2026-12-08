@@ -73,7 +73,8 @@ abstract class ControllerAdapter extends ObjectAdapter implements Controller, Lo
 		$interpreter = new ControllerInterpreter(new \ReflectionClass($this), $invokerFactory,
 				new InterceptorFactory($this->getN2nContext()));
 
-		$process = new ControllerExecutionProcess($this->cu(), $interpreter, $this);
+		$process = new ControllerExecutionProcess($this->cu(), $interpreter, $this,
+				$controllerContext->getControllingPlan()->csrfSettled);
 
 		try {
 			$result = $process->execute();

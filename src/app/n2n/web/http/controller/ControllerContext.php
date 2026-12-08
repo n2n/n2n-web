@@ -38,8 +38,7 @@ class ControllerContext {
 	 * @param Controller $controller
 	 */
 	public function __construct(Path $cmdPath, Path $cmdContextPath, ?Controller $controller = null,
-			private bool $payloadCachingEnabled = true, private bool $viewCachingEnabled = true,
-			private bool $csrfSettled = false) {
+			private bool $payloadCachingEnabled = true, private bool $viewCachingEnabled = true) {
 		$this->cmdPath = $cmdPath;
 		$this->cmdContextPath = $cmdContextPath;
 		if ($controller !== null) {
