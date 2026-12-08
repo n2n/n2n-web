@@ -413,7 +413,7 @@ class ControllerInterpreter {
 	 * @return InvokerInfo
 	 * @throws ControllerError
 	 */
-	private function analyzePattern(MethodAttribute $pathPatternAttr, ?array $allowedExtensions = null): InvokerInfo {
+	private function analyzePattern(MethodAttribute $pathPatternAttr, ?array $allowedExtensions = null): ?InvokerInfo {
 		$path = $pathPatternAttr->getInstance();
 		assert($path instanceof PathPattern);
 		
