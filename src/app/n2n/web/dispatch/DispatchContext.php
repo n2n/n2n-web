@@ -50,7 +50,7 @@ class DispatchContext implements ThreadScoped {
 	private $dispatchModelManager;
 	private $dispatchTargetCoder;
 	private $n2nContext;
-	private $analyzed = false;
+	public private(set) bool $analyzed = false;
 	private $dispatchJob;
 	
 	private function _init(WebConfig $webConfig, VarStore $varStore, N2nContext $n2nContext) {
@@ -93,11 +93,9 @@ class DispatchContext implements ThreadScoped {
 	}
 	
 	/**
-	 * @param Request $request
 	 * @throws CorruptedDispatchException
-	 * @throws IllegalStateException
 	 */
-	public function analyzeRequest() {
+	public function analyzeRequest(): void {
 		$request = $this->n2nContext->lookup(\n2n\web\http\HttpContext::class)->getRequest();
 		
 		$this->analyzed = true;
@@ -148,10 +146,12 @@ class DispatchContext implements ThreadScoped {
 		
 // 	}
 
-	private function ensureAnalyzed() {
+
+
+	private function ensureAnalyzed(): void {
 		if ($this->analyzed) return;
 		
-		$this->analyzeRequest();
+		throw new IllegalStateException(self::class . ' not analyzed.');
 	}
 	
 	public function hasDispatchJob() {

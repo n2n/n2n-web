@@ -29,6 +29,9 @@ use n2n\web\http\UnknownControllerContextException;
 use n2n\web\http\HttpContext;
 use n2n\web\ui\ViewFactory;
 use n2n\core\err\ThrowableModel;
+use n2n\web\dispatch\DispatchContext;
+use n2n\web\dispatch\map\CorruptedDispatchException;
+use n2n\web\http\BadRequestException;
 
 class ControllingPlan {
 	const STATUS_READY = 'ready';
@@ -55,12 +58,12 @@ class ControllingPlan {
 	 * true if the CSRF protection is settled for the current request (CSRF token verified, safe http method or
 	 * CSRF protection disabled). Controllers which don't disable CSRF protection reject the request if false.
 	 */
-	public bool $csrfSettled = true;
+	public ?bool $csrfSettled = null;
 
 	/**
 	 * @param N2nContext $n2nContext
 	 */
-	function __construct(HttpContext $httpContext) {
+	function __construct(HttpContext $httpContext, private ?CsrfTokenVerifier $csrfTokenVerifier = null) {
 		$this->httpContext = $httpContext;
 		$this->precacheQueue = new ControllerContextQueue();
 		$this->filterQueue = new ControllerContextQueue();
@@ -204,12 +207,24 @@ class ControllingPlan {
 	/**
 	 * @returns ExecutionResult
 	 * @throws ControllingPlanException
-	 * @throws PageNotFoundException
-	 * @throws StatusException
 	 */
 	public function execute(): ExecutionResult {
 		if ($this->status !== self::STATUS_READY) {
 			throw new ControllingPlanException('ControllingPlan already executed.');
+		}
+
+		$dispatchContext = $this->httpContext->getN2nContext()->lookup(DispatchContext::class);
+		try {
+			if ($dispatchContext !== null && !$dispatchContext->analyzed) {
+				$dispatchContext->analyzeRequest();
+			}
+		} catch (CorruptedDispatchException $e) {
+			$this->status = self::STATUS_ERROR;
+			return new ExecutionResult(new BadRequestException($e->getMessage(), previous: $e));
+		}
+
+		if ($this->csrfSettled === null) {
+			$this->csrfSettled = $this->csrfTokenVerifier?->test($this->httpContext) ?? true;
 		}
 
 		foreach ($this->responseHeaders as $responseHeader) {
