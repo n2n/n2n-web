@@ -30,12 +30,14 @@ use n2n\web\http\Request;
 use n2n\util\ex\IllegalStateException;
 use n2n\web\dispatch\target\build\DispatchTargetCoder;
 use n2n\web\dispatch\target\build\DispatchTargetExtractor;
-use n2n\web\dispatch\target\build\VarStoreCipherFactory;
+use n2n\web\dispatch\target\build\VarStoreKeyFactory;
+use n2n\util\crypt\symmetric\SymmetricAlgorithm;
 use n2n\context\ThreadScoped;
 use n2n\core\config\WebConfig;
 use n2n\web\dispatch\model\DispatchModelFactory;
 use n2n\core\VarStore;
 use n2n\util\StringUtils;
+use n2n\util\ex\err\ConfigurationError;
 
 class DispatchContext implements ThreadScoped {
 	const PARAM_DISPATCH_TARGET = '__DISPATCHTARGET';
@@ -43,9 +45,7 @@ class DispatchContext implements ThreadScoped {
 	const PARAM_OPTION_PREFIX = 'opts';
 	const PARAM_ARRAY_OPTION_PREFIX = 'optd';
 
-	const CRYPT_FOLDER = VarStoreCipherFactory::CRYPT_FOLDER;
-	const CRYPT_KEY_FILE_SUFFIX = VarStoreCipherFactory::CRYPT_KEY_FILE_SUFFIX;
-	const CRYPT_IV_FILE_SUFFIX = VarStoreCipherFactory::CRYPT_IV_FILE_SUFFIX;
+	const CRYPT_FOLDER = VarStoreKeyFactory::CRYPT_FOLDER;
 	
 	private $dispatchModelManager;
 	private $dispatchTargetCoder;
@@ -56,13 +56,32 @@ class DispatchContext implements ThreadScoped {
 	private function _init(WebConfig $webConfig, VarStore $varStore, N2nContext $n2nContext) {
 		$this->dispatchModelManager = new DispatchModelManager(new DispatchModelFactory(
 				$webConfig->getDispatchPropertyProviderClassNames()));
-		$algorithm = $webConfig->getDispatchTargetCryptAlgorithm();
-		$this->dispatchTargetCoder = new DispatchTargetCoder($algorithm === null ? null
-				: new VarStoreCipherFactory($algorithm, $varStore));
+		$this->dispatchTargetCoder = self::createDispatchTargetCoder($webConfig->getDispatchTargetCryptAlgorithm(),
+				$varStore);
 		$this->n2nContext = $n2nContext;
 		$this->analyzed = !$n2nContext->isHttpContextAvailable();
 	}
 	
+	/**
+	 * @param string|null $algorithmName null disables encryption. Must be one of {@see SymmetricAlgorithm} (AES-GCM),
+	 * 		case-insensitive.
+	 * @throws ConfigurationError if the algorithm is not supported (e.g. the former default aes-256-ctr, which
+	 * 		doesn't authenticate).
+	 */
+	private static function createDispatchTargetCoder(?string $algorithmName, VarStore $varStore): DispatchTargetCoder {
+		if ($algorithmName === null) {
+			return new DispatchTargetCoder();
+		}
+
+		$algorithm = SymmetricAlgorithm::tryFrom(strtolower($algorithmName));
+		if ($algorithm !== null) {
+			return new DispatchTargetCoder(new VarStoreKeyFactory($algorithm, $varStore), $algorithm);
+		}
+
+		throw new ConfigurationError('Unsupported dispatch.target_crypt_algorithm: ' . $algorithmName . '; Allowed: '
+				. join(', ', array_map(fn (SymmetricAlgorithm $a) => $a->value, SymmetricAlgorithm::cases())));
+	}
+
 	/**
 	 * @return DispatchModelManager
 	 */

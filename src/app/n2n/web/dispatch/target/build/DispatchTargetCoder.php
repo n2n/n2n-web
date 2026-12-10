@@ -21,83 +21,109 @@
  */
 namespace n2n\web\dispatch\target\build;
 
-use n2n\util\crypt\Cipher;
 use n2n\util\StringUtils;
 use n2n\util\GzuncompressFailedException;
 use n2n\util\JsonDecodeFailedException;
-use n2n\util\crypt\CryptRuntimeException;
+use n2n\util\crypt\symmetric\SymmetricAlgorithm;
+use n2n\util\crypt\symmetric\SymmetricCryptUtils;
+use n2n\util\crypt\symmetric\EncryptedSecret;
+use n2n\util\crypt\PlainSecret;
+use n2n\util\crypt\ex\DecryptionFailedException;
+use n2n\util\attr\AttributesException;
 
+/**
+ * Encodes dispatch targets into codes which are sent to the client (e.g. in hidden form fields) and decodes them
+ * again. If a {@see KeyFactory} is set, codes are encrypted and authenticated (AES-GCM), so a client can neither read
+ * nor change them.
+ */
 class DispatchTargetCoder {
-	
-// 	const OBJECT_TYPE_NAME_SEPERATOR = '.';
-	
-	
-	private ?Cipher $cipher = null;
 
 	/**
-	 * @param CipherFactory|null $cipherFactory null disables encryption. The cipher is built lazily on the first
-	 * 		encode or decode.
+	 * Binds codes to their purpose, so secrets encrypted with the same key for something else are rejected.
 	 */
-	public function __construct(private readonly ?CipherFactory $cipherFactory = null) {
-	}
+	const AAD = 'n2n-web-dispatch-target';
 
-	public function getCipherFactory(): ?CipherFactory {
-		return $this->cipherFactory;
-	}
+	private ?string $key = null;
 
 	/**
-	 * @return Cipher|null
+	 * @param KeyFactory|null $keyFactory null disables encryption and authentication: codes can then be read and
+	 * 		changed by the client. The key is created lazily on the first encode or decode.
 	 */
-	public function getCipher(): ?Cipher {
-		if ($this->cipher === null && $this->cipherFactory !== null) {
-			$this->cipher = $this->cipherFactory->createCipher();
+	public function __construct(private readonly ?KeyFactory $keyFactory = null,
+			private readonly SymmetricAlgorithm $algorithm = SymmetricAlgorithm::AES_256_GCM) {
+	}
+
+	public function getKeyFactory(): ?KeyFactory {
+		return $this->keyFactory;
+	}
+
+	public function getAlgorithm(): SymmetricAlgorithm {
+		return $this->algorithm;
+	}
+
+	private function getKey(): ?string {
+		if ($this->key === null && $this->keyFactory !== null) {
+			$this->key = $this->keyFactory->createKey();
 		}
 
-		return $this->cipher;
+		return $this->key;
 	}
 
+	public function encode(array $props): string {
+		$data = gzcompress(json_encode($props));
 
-	public function encode(array $props) {
-		return base64_encode($this->encrypt(gzcompress(json_encode($props))));
+		$key = $this->getKey();
+		if ($key === null) {
+			return base64_encode($data);
+		}
+
+		return SymmetricCryptUtils::encrypt(new PlainSecret($data), $key, self::AAD, $this->algorithm)
+				->toCompactString();
 	}
 
-	private function encrypt($target) {
-		$cipher = $this->getCipher();
-		if (null === $cipher) return $target;
-
-		return $cipher->encrypt($target);
-	}
-
-	private function decrypt($target) {
-		$cipher = $this->getCipher();
-		if (null === $cipher) return $target;
-
-		return $cipher->decrypt($target);
-	}
-	
 	/**
-	 * @param string $code
-	 * @return array
+	 * @throws DispatchTargetDecodingException if the code is malformed, was changed or was created with another key.
 	 */
-	public function decode($code) {
+	public function decode(string $code): array {
 		try {
-			return StringUtils::jsonDecode(StringUtils::gzuncompress(
-					$this->decrypt(base64_decode($code))), true);
-		} catch (GzuncompressFailedException $e) {
-			throw $this->createDispatchTargetDecodingException($e);
-		} catch (JsonDecodeFailedException $e) {
-			throw $this->createDispatchTargetDecodingException($e);
-		} catch (CryptRuntimeException $e) {
+			$props = StringUtils::jsonDecode(StringUtils::gzuncompress($this->decryptCode($code)), true);
+		} catch (GzuncompressFailedException|JsonDecodeFailedException|DecryptionFailedException
+				|AttributesException $e) {
 			throw $this->createDispatchTargetDecodingException($e);
 		}
+
+		if (!is_array($props)) {
+			throw $this->createDispatchTargetDecodingException();
+		}
+
+		return $props;
 	}
-	
+
+	/**
+	 * @throws DecryptionFailedException
+	 * @throws AttributesException
+	 * @throws DispatchTargetDecodingException
+	 */
+	private function decryptCode(string $code): string {
+		$key = $this->getKey();
+		if ($key === null) {
+			$data = base64_decode($code, true);
+			if ($data === false) {
+				throw $this->createDispatchTargetDecodingException();
+			}
+			return $data;
+		}
+
+		return SymmetricCryptUtils::decrypt(EncryptedSecret::fromCompactString($code), $key, self::AAD,
+				$this->algorithm)->reveal();
+	}
+
 	/**
 	 * Creates a simple DispatchTargetDecodingException
 	 * @param \Exception $e
 	 * @return DispatchTargetDecodingException
 	 */
-	private function createDispatchTargetDecodingException(?\Exception $e = null) {
+	private function createDispatchTargetDecodingException(?\Exception $e = null): DispatchTargetDecodingException {
 		return new DispatchTargetDecodingException('Dispatch target could not be decoded.', 0, $e);
 	}
 	
