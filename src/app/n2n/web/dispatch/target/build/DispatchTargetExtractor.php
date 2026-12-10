@@ -68,7 +68,11 @@ class DispatchTargetExtractor {
 	 * @throws CorruptedDispatchException
 	 */
 	public function extractDispatchTarget(): ?DispatchTarget {
-		$code = ParamHandler::extractDispatchTargetCode($this->params);
+		try {
+			$code = ParamHandler::extractDispatchTargetCode($this->params);
+		} catch (\InvalidArgumentException $e) {
+			throw new CorruptedDispatchException('Invalid dispatch target', 0, $e);
+		}
 		if ($code === null) return null;
 		
 		$props = $this->coder->decode($code);
