@@ -32,43 +32,47 @@ class DispatchTargetCoder {
 // 	const OBJECT_TYPE_NAME_SEPERATOR = '.';
 	
 	
-	private $cipher;
-	
+	private ?Cipher $cipher = null;
+
 	/**
-	 * @param Cipher $cipher
+	 * @param CipherFactory|null $cipherFactory null disables encryption. The cipher is built lazily on the first
+	 * 		encode or decode.
 	 */
-	public function __construct(?Cipher $cipher = null) {
-		$this->cipher = $cipher;
+	public function __construct(private readonly ?CipherFactory $cipherFactory = null) {
 	}
-	
+
+	public function getCipherFactory(): ?CipherFactory {
+		return $this->cipherFactory;
+	}
+
 	/**
-	 * @return Cipher
+	 * @return Cipher|null
 	 */
-	public function getCipher() {
+	public function getCipher(): ?Cipher {
+		if ($this->cipher === null && $this->cipherFactory !== null) {
+			$this->cipher = $this->cipherFactory->createCipher();
+		}
+
 		return $this->cipher;
 	}
-	
-	/**
-	 * @param Cipher $cipher
-	 */
-	public function setCipher(?Cipher $cipher = null) {
-		$this->cipher = $cipher;
-	}
-	
-	
+
+
 	public function encode(array $props) {
 		return base64_encode($this->encrypt(gzcompress(json_encode($props))));
 	}
-	
+
 	private function encrypt($target) {
-		if (null === $this->cipher) return $target;
-		return $this->getCipher()->encrypt($target);
+		$cipher = $this->getCipher();
+		if (null === $cipher) return $target;
+
+		return $cipher->encrypt($target);
 	}
 
 	private function decrypt($target) {
-		if (null === $this->cipher) return $target;
-	
-		return $this->cipher->decrypt($target);
+		$cipher = $this->getCipher();
+		if (null === $cipher) return $target;
+
+		return $cipher->decrypt($target);
 	}
 	
 	/**

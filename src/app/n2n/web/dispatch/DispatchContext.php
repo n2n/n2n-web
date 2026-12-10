@@ -30,14 +30,11 @@ use n2n\web\http\Request;
 use n2n\util\ex\IllegalStateException;
 use n2n\web\dispatch\target\build\DispatchTargetCoder;
 use n2n\web\dispatch\target\build\DispatchTargetExtractor;
+use n2n\web\dispatch\target\build\VarStoreCipherFactory;
 use n2n\context\ThreadScoped;
 use n2n\core\config\WebConfig;
 use n2n\web\dispatch\model\DispatchModelFactory;
 use n2n\core\VarStore;
-use n2n\util\crypt\EncryptionDescriptor;
-use n2n\core\N2N;
-use n2n\util\io\IoUtils;
-use n2n\util\crypt\Cipher;
 use n2n\util\StringUtils;
 
 class DispatchContext implements ThreadScoped {
@@ -46,9 +43,9 @@ class DispatchContext implements ThreadScoped {
 	const PARAM_OPTION_PREFIX = 'opts';
 	const PARAM_ARRAY_OPTION_PREFIX = 'optd';
 
-	const CRYPT_FOLDER = 'crypt';
-	const CRYPT_KEY_FILE_SUFFIX = '.key';
-	const CRYPT_IV_FILE_SUFFIX = '.iv';
+	const CRYPT_FOLDER = VarStoreCipherFactory::CRYPT_FOLDER;
+	const CRYPT_KEY_FILE_SUFFIX = VarStoreCipherFactory::CRYPT_KEY_FILE_SUFFIX;
+	const CRYPT_IV_FILE_SUFFIX = VarStoreCipherFactory::CRYPT_IV_FILE_SUFFIX;
 	
 	private $dispatchModelManager;
 	private $dispatchTargetCoder;
@@ -59,34 +56,11 @@ class DispatchContext implements ThreadScoped {
 	private function _init(WebConfig $webConfig, VarStore $varStore, N2nContext $n2nContext) {
 		$this->dispatchModelManager = new DispatchModelManager(new DispatchModelFactory(
 				$webConfig->getDispatchPropertyProviderClassNames()));
-		$this->dispatchTargetCoder = new DispatchTargetCoder($this->createCipher(
-				$webConfig->getDispatchTargetCryptAlgorithm(), $varStore));
+		$algorithm = $webConfig->getDispatchTargetCryptAlgorithm();
+		$this->dispatchTargetCoder = new DispatchTargetCoder($algorithm === null ? null
+				: new VarStoreCipherFactory($algorithm, $varStore));
 		$this->n2nContext = $n2nContext;
 		$this->analyzed = !$n2nContext->isHttpContextAvailable();
-	}
-
-	private function createCipher($algorithm, VarStore $varStore) {
-		if ($algorithm === null) return null;
-		$algorithm = (string) $algorithm;
-		$encryptionDescriptor = new EncryptionDescriptor($algorithm);
-	
-		$filePathKey = $varStore->requestFileFsPath(VarStore::CATEGORY_SRV, N2N::NS,
-				self::CRYPT_FOLDER, $algorithm . self::CRYPT_KEY_FILE_SUFFIX, true,
-				true, shared: true);
-		$filePathIv = $varStore->requestFileFsPath(VarStore::CATEGORY_SRV, N2N::NS,
-				self::CRYPT_FOLDER, $algorithm . self::CRYPT_IV_FILE_SUFFIX, true,
-				true, shared: true);
-	
-		$key = IoUtils::getContents($filePathKey);
-		$iv = IoUtils::getContents($filePathIv);
-		if ((strlen($key) != $encryptionDescriptor->getKeySize())
-				|| (strlen($iv) != $encryptionDescriptor->getIvSize())) {
-			$key = $encryptionDescriptor->generateKey();
-			$iv = $encryptionDescriptor->generateIv();
-			IoUtils::putContentsSafe($filePathKey, $key);
-			IoUtils::putContentsSafe($filePathIv, $iv);
-		}
-		return new Cipher($encryptionDescriptor, $key, $iv);
 	}
 	
 	/**

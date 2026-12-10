@@ -13,14 +13,25 @@ class CsrfTokenVerifier {
 	}
 
 	function test(HttpContext $httpContext): bool {
-		if (in_array($httpContext->getRequest()->getMethod(), [Method::GET, Method::HEAD, Method::OPTIONS])) {
+		// Dispatches are also analyzed for GET requests (query params), so a request carrying a dispatch target
+		// must always be verified, regardless of the http method.
+		$dispatchJob = $httpContext->getN2nContext()->lookup(DispatchContext::class)->getDispatchJob();
+
+		if ($dispatchJob === null
+				&& in_array($httpContext->getRequest()->getMethod(), [Method::GET, Method::HEAD, Method::OPTIONS])) {
 			return true;
 		}
 
 		$csrfToken = $httpContext->getSession()->getCsrfToken();
-		return $csrfToken === null
-				|| $csrfToken === $httpContext->getN2nContext()->lookup(DispatchContext::class)
-						->getDispatchJob()?->getDispatchTarget()->csrfToken
-				|| $csrfToken === $httpContext->getRequest()->getHeader($this->csrfTokenHeaderName);
+		if ($csrfToken === null) {
+			return true;
+		}
+
+		return self::tokenEquals($csrfToken, $dispatchJob?->getDispatchTarget()->csrfToken)
+				|| self::tokenEquals($csrfToken, $httpContext->getRequest()->getHeader($this->csrfTokenHeaderName));
+	}
+
+	private static function tokenEquals(string $expected, ?string $given): bool {
+		return $given !== null && hash_equals($expected, $given);
 	}
 }
