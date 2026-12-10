@@ -112,7 +112,7 @@ class VarsRequest implements Request {
 	}
 	
 	private function initUrl(array $getVars) {
-		$requestUrl = $this->serverVars['HTTP_X_REWRITE_URL'] ?? $this->extractServerVar('REQUEST_URI');
+		$requestUrl = $this->extractServerVar('REQUEST_URI');
 
 		$queryLength = isset($this->serverVars['QUERY_STRING'])
 				? mb_strlen($this->serverVars['QUERY_STRING'])
