@@ -57,8 +57,12 @@ class VarsRequest implements Request {
 	
 	private ?StatusException $prevStatusException = null;
 	
+	/**
+	 * @param ProxyConfig|null $proxyConfig if set, host and protocol are taken from the proxy headers for requests
+	 * 		from trusted addresses ({@see ProxyConfig::isTrusted()}). If null, proxy headers are ignored.
+	 */
 	public function __construct(array $serverVars, array $getVars, array $postVars, 
-			array $fileVars, private string $body) {
+			array $fileVars, private string $body, private ?ProxyConfig $proxyConfig = null) {
 		$this->serverVars = $serverVars;
 		$this->postQuery = new Query($postVars);
 		$this->uploadDefinitions = $this->extractUploadDefinitions($fileVars);
@@ -126,25 +130,18 @@ class VarsRequest implements Request {
 		$this->cmdContextPath = Path::create($scriptDirName, true)->chEndingDelimiter(true);
 		$this->cmdPath = Path::create(mb_substr($requestUrl, mb_strlen($scriptDirName)), true);
 
-		$originProtocol = null;
-		$originHost = null;
-		if (isset($this->serverVars['HTTP_ORIGIN'])) {
-			$url = Url::create($this->serverVars['HTTP_ORIGIN'], true);
-			if ($url->hasScheme()) {
-				$originProtocol = $url->getScheme();
-			}
-
-			if (!$url->getAuthority()->hasHost()) {
-				$originHost = $url->getAuthority()->getHost();
-			}
+		$proxyProtocol = null;
+		$proxyHostName = null;
+		if ($this->isFromTrustedProxy()) {
+			$proxyProtocol = $this->findProxyProtocol();
+			$proxyHostName = $this->findProxyHeaderValue($this->proxyConfig->hostHeaderName);
 		}
 
-		$protocol = $originProtocol ?? $this->serverVars['HTTP_X_FORWARDED_PROTO'] ?? $this->serverVars['REQUEST_SCHEME']
+		$protocol = $proxyProtocol ?? $this->serverVars['REQUEST_SCHEME']
 				?? (isset($this->serverVars['HTTPS']) && $this->serverVars['HTTPS'] != 'off'
 				&& $this->serverVars['HTTPS'] ? Request::PROTOCOL_HTTPS : Request::PROTOCOL_HTTP);
 
-		$hostName = $originHost ?? $this->serverVars['HTTP_X_FORWARDED_HOST'] ?? $this->serverVars['HTTP_HOST']
-				?? $this->extractServerVar('SERVER_NAME');
+		$hostName = $proxyHostName ?? $this->serverVars['HTTP_HOST'] ?? $this->extractServerVar('SERVER_NAME');
 		
 		$this->origMethodName = mb_strtoupper($this->extractServerVar('REQUEST_METHOD'));
 		try {
@@ -157,6 +154,42 @@ class VarsRequest implements Request {
 				$this->cmdContextPath->ext($this->cmdPath), new Query($getVars));		
 	}	
 	
+	/**
+	 * @return bool true if a {@see ProxyConfig} is set and the request comes from a trusted address.
+	 */
+	public function isFromTrustedProxy(): bool {
+		return $this->proxyConfig !== null
+				&& $this->proxyConfig->isTrusted($this->serverVars['REMOTE_ADDR'] ?? null);
+	}
+
+	/**
+	 * Proxies may append to existing headers (e.g. <code>https, http</code>). The first value is the one the
+	 * client-facing proxy has set, if it overwrites the header as it should.
+	 */
+	private function findProxyHeaderValue(string $headerName): ?string {
+		$value = $this->getHeader($headerName);
+		if ($value === null) {
+			return null;
+		}
+
+		$value = trim(explode(',', $value, 2)[0]);
+		return $value === '' ? null : $value;
+	}
+
+	private function findProxyProtocol(): ?string {
+		$protocol = $this->findProxyHeaderValue($this->proxyConfig->protocolHeaderName);
+		if ($protocol === null) {
+			return null;
+		}
+
+		$protocol = strtolower($protocol);
+		if ($protocol === Request::PROTOCOL_HTTP || $protocol === Request::PROTOCOL_HTTPS) {
+			return $protocol;
+		}
+
+		return null;
+	}
+
 	/**
 	 * {@inheritDoc}
 	 * @see \n2n\web\http\Request::getMethod()
