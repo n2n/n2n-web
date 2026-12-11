@@ -70,8 +70,8 @@ class Policy {
 			$sources = array_filter($this->sources, fn ($s) => !$s->isSpecificInlineGrant());
 		}
 
-		return $this->directive->value . self::SEPARATOR . implode(self::SEPARATOR,
-				array_map(fn ($s) => $s->getValue(), $sources));
+		return implode(self::SEPARATOR, [$this->directive->value,
+				...array_map(fn ($s) => $s->getValue(), array_values($sources))]);
 	}
 
 	/**
@@ -83,10 +83,11 @@ class Policy {
 		$parts = preg_split('/\s+/', trim($str));
 
 		try {
-			$directive = PolicyDirective::tryFrom(array_shift($parts));
+			$directiveName = array_shift($parts);
+			$directive = PolicyDirective::tryFrom($directiveName);
 
 			if ($directive === null) {
-				throw new InvalidCspException('Invalid content security directive: ' . $directive);
+				throw new InvalidCspException('Invalid content security directive: ' . $directiveName);
 			}
 
 			return new Policy($directive, array_map(fn($s) => new PolicySource($s), $parts));

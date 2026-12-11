@@ -28,7 +28,16 @@ use n2n\util\io\IoUtils;
 use n2n\util\ex\NotYetImplementedException;
 use n2n\util\io\Downloadable;
 use n2n\core\N2nVars;
+use n2n\web\http\csp\ContentSecurityPolicy;
+use n2n\web\http\csp\Policy;
+use n2n\web\http\csp\PolicyDirective;
 
+/**
+ * Sends a file. The response is always sandboxed (<code>Content-Security-Policy: sandbox</code>) and the browser
+ * must not guess another content type (<code>X-Content-Type-Options: nosniff</code>). So a file opened directly in
+ * the browser (e.g. an uploaded html or svg file) can be displayed but can not run scripts on the own origin.
+ * Subresources like images, stylesheets or scripts embedded by a page are not affected by these headers.
+ */
 class FilePayload extends ResourcePayload {
 	private $downloadable;
 	private $attachment;
@@ -52,6 +61,8 @@ class FilePayload extends ResourcePayload {
 // 		}
 		
 		$response->setHeader('Content-Length: ' . $this->downloadable->getSize());
+		$response->setHeader('X-Content-Type-Options: nosniff');
+		$response->setHeader(ContentSecurityPolicy::HEADER_NAME . ': sandbox');
 		
 		if ($this->attachment) {
 			$attachmentName = $this->attachmentName ?? $this->downloadable->getName();

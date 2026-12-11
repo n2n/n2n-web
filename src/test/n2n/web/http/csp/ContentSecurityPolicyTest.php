@@ -85,4 +85,21 @@ class ContentSecurityPolicyTest extends \PHPUnit\Framework\TestCase {
 		$property = $class->getProperty('type');
 		return $property->getValue($policySource);
 	}
+
+	function testSandbox() {
+		$csp = ContentSecurityPolicy::parse('sandbox');
+
+		$this->assertEquals(PolicyDirective::SANDBOX, $csp->getPolicies()['sandbox']->getDirective());
+		$this->assertEquals(ContentSecurityPolicy::HEADER_NAME . ': sandbox', $csp->toHeaderStr());
+
+		$csp = ContentSecurityPolicy::parse('sandbox allow-forms');
+		$this->assertEquals(ContentSecurityPolicy::HEADER_NAME . ': sandbox allow-forms', $csp->toHeaderStr());
+	}
+
+	function testSandboxKeptOnAppend() {
+		$csp = ContentSecurityPolicy::parse('sandbox');
+		$csp->append(ContentSecurityPolicy::parse('script-src \'self\''));
+
+		$this->assertEquals(ContentSecurityPolicy::HEADER_NAME . ': sandbox; script-src \'self\'', $csp->toHeaderStr());
+	}
 }

@@ -21,4 +21,5 @@ enum PolicyDirective: string {
 	case STYLE_SRC_ATTR = 'style-src-attr';
 	case WORKER_SRC = 'worker-src';
 	case FRAME_ANCESTORS = 'frame-ancestors';
+	case SANDBOX = 'sandbox';
 }
