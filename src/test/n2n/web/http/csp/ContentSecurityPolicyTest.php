@@ -117,4 +117,24 @@ class ContentSecurityPolicyTest extends \PHPUnit\Framework\TestCase {
 
 		$this->assertEquals($headerStr, ContentSecurityPolicy::parse($value)->toHeaderStr());
 	}
+
+	function testGetPolicyDoesNotCreate() {
+		$csp = ContentSecurityPolicy::parse('default-src \'self\'');
+
+		$this->assertNull($csp->getPolicy(PolicyDirective::SCRIPT_SRC));
+		$this->assertEquals(PolicyDirective::DEFAULT_SRC, $csp->getPolicy(PolicyDirective::DEFAULT_SRC)->getDirective());
+		$this->assertEquals(ContentSecurityPolicy::HEADER_NAME . ': default-src \'self\'', $csp->toHeaderStr());
+	}
+
+	function testGetOrCreatePolicy() {
+		$csp = ContentSecurityPolicy::parse('default-src \'self\'');
+
+		$policy = $csp->getOrCreatePolicy(PolicyDirective::SCRIPT_SRC);
+		$this->assertSame($policy, $csp->getOrCreatePolicy(PolicyDirective::SCRIPT_SRC));
+		$this->assertSame($policy, $csp->getPolicy(PolicyDirective::SCRIPT_SRC));
+
+		$policy->addSource(new PolicySource('\'self\''));
+		$this->assertEquals(ContentSecurityPolicy::HEADER_NAME . ': default-src \'self\'; script-src \'self\'',
+				$csp->toHeaderStr());
+	}
 }

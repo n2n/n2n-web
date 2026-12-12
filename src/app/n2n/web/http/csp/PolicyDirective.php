@@ -26,4 +26,16 @@ enum PolicyDirective: string {
 	case FORM_ACTION = 'form-action';
 	case REQUIRE_TRUSTED_TYPES_FOR = 'require-trusted-types-for';
 	case TRUSTED_TYPES = 'trusted-types';
+	case UPGRADE_INSECURE_REQUESTS = 'upgrade-insecure-requests';
+
+	/**
+	 * @return bool true if the directive takes a source list (e.g. <code>'self'</code>, hosts, hashes).
+	 */
+	function isSourceList(): bool {
+		return match ($this) {
+			self::SANDBOX, self::REQUIRE_TRUSTED_TYPES_FOR, self::TRUSTED_TYPES, self::UPGRADE_INSECURE_REQUESTS
+					=> false,
+			default => true
+		};
+	}
 }

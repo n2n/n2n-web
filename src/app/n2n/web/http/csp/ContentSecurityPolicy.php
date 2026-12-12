@@ -19,7 +19,18 @@ class ContentSecurityPolicy {
 		}
 	}
 
-	function getPolicy(PolicyDirective $directive): Policy {
+	/**
+	 * @return Policy|null null if this policy has no such directive. Use {@see self::getOrCreatePolicy()} to add one.
+	 */
+	function getPolicy(PolicyDirective $directive): ?Policy {
+		return $this->policies[$directive->value] ?? null;
+	}
+
+	/**
+	 * Returns the policy of the passed directive and adds an empty one if there is none yet. Note that an empty source
+	 * list (e.g. <code>script-src</code>) denies everything, so only use this method to add sources afterwards.
+	 */
+	function getOrCreatePolicy(PolicyDirective $directive): Policy {
 		return $this->policies[$directive->value] ?? $this->policies[$directive->value] = new Policy($directive);
 	}
 
@@ -36,27 +47,21 @@ class ContentSecurityPolicy {
 	}
 
 	function addSource(PolicyDirective $directive, PolicySource $policySource): static {
-		$this->getPolicy($directive)->addSource($policySource);
+		$this->getOrCreatePolicy($directive)->addSource($policySource);
 		return $this;
 	}
 
+	/**
+	 * @return bool true if there are no policies. A policy without sources still counts (e.g. <code>sandbox</code> or
+	 * 		<code>default-src 'none'</code>).
+	 */
 	function isEmpty(): bool {
-		if (empty($this->policies)) {
-			return true;
-		}
-
-		foreach ($this->policies as $policy) {
-			if (!$policy->isEmpty()) {
-				return false;
-			}
-		}
-
-		return true;
+		return empty($this->policies);
 	}
 
 	function append(ContentSecurityPolicy $contentSecurityPolicy): static {
 		foreach ($contentSecurityPolicy->getPolicies() as $policy) {
-			$this->getPolicy($policy->getDirective())->addSources($policy->getSources());
+			$this->getOrCreatePolicy($policy->getDirective())->appendSources($policy->getSources());
 		}
 
 		return $this;

@@ -20,6 +20,14 @@ class PolicySource {
 		return $this->value === '\'' . PolicySourceKeyword::UNSAFE_INLINE->value . '\'';
 	}
 
+	/**
+	 * @return bool true for <code>'none'</code>, which denies everything. {@see Policy::addSource()} never stores it for
+	 * 		source list directives but clears the sources instead.
+	 */
+	function isClearer(): bool {
+		return strtolower($this->value) === '\'' . PolicySourceKeyword::NONE->value . '\'';
+	}
+
 	function isSpecificInlineGrant(): booL {
 		return match ($this->getType()) {
 			PolicySourceType::HASH, PolicySourceType::NONCE => true,
