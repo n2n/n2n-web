@@ -47,6 +47,8 @@ use n2n\util\uri\UnavailableUrlException;
 use n2n\web\ui\BuildContext;
 use n2n\web\ui\SimpleBuildContext;
 use ReflectionClass;
+use n2n\web\http\csp\ContentSecurityPolicy;
+use n2n\core\config\WebConfig;
 
 abstract class View extends BufferedPayload implements UiComponent {
 	private $params = array();
@@ -460,16 +462,29 @@ abstract class View extends BufferedPayload implements UiComponent {
 	}
 
 	/**
-	 * (non-PHPdoc)
+	 * If the view content security policy is enabled ({@see WebConfig::isViewContentSecurityPolicyEnabled()}), a
+	 * strict content security policy ({@see ContentSecurityPolicy::createStrict()}) is set.
+	 *
 	 * @see n2n\web\http.Payload::prepareForResponse()
 	 */
 	public function prepareForResponse(Response $response): void {
 		$response->setHeader('Content-Type: ' . $this->getContentType());
+		if ($this->isContentSecurityPolicyEnabled()) {
+			$response->setContentSecurityPolicy(ContentSecurityPolicy::createStrict());
+		}
 
 		if (!$this->isInitialized()) {
 			$this->initialize();
 		}
 	}
+	/**
+	 * @return bool true if views should send a content security policy
+	 * 		({@see WebConfig::isViewContentSecurityPolicyEnabled()}).
+	 */
+	protected function isContentSecurityPolicyEnabled(): bool {
+		return $this->getN2nContext()->lookup(WebConfig::class)->isViewContentSecurityPolicyEnabled();
+	}
+
 	/**
 	 * (non-PHPdoc)
 	 * @see n2n\web\http.Payload::toKownPayloadString()

@@ -47,7 +47,6 @@ class HttpContextFactory {
 		
 		$response = new ManagedResponse($request);
 		$response->setResponseCachingEnabled($webConfig->isResponseCachingEnabled());
-		$response->setContentSecurityPolicyEnabled($webConfig->isResponseContentSecurityPolicyEnabled());
 		$response->setResponseCacheStore($responseCacheStore);
 		$response->setHttpCachingEnabled($webConfig->isResponseBrowserCachingEnabled());
 		$response->setSendEtagAllowed($webConfig->isResponseSendEtagAllowed());

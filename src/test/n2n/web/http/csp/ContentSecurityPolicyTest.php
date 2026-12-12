@@ -102,4 +102,19 @@ class ContentSecurityPolicyTest extends \PHPUnit\Framework\TestCase {
 
 		$this->assertEquals(ContentSecurityPolicy::HEADER_NAME . ': sandbox; script-src \'self\'', $csp->toHeaderStr());
 	}
+
+	function testCreateStrict() {
+		$this->assertEquals(ContentSecurityPolicy::HEADER_NAME . ': default-src \'none\'; base-uri \'none\'; '
+						. 'form-action \'none\'; frame-ancestors \'none\'; sandbox; '
+						. 'require-trusted-types-for \'script\'; trusted-types \'none\'',
+				ContentSecurityPolicy::createStrict()->toHeaderStr());
+		$this->assertFalse(ContentSecurityPolicy::createStrict()->isEmpty());
+	}
+
+	function testCreateStrictCanBeParsed() {
+		$headerStr = ContentSecurityPolicy::createStrict()->toHeaderStr();
+		$value = substr($headerStr, strlen(ContentSecurityPolicy::HEADER_NAME . ': '));
+
+		$this->assertEquals($headerStr, ContentSecurityPolicy::parse($value)->toHeaderStr());
+	}
 }

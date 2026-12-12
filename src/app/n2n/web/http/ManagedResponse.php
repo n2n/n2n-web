@@ -52,7 +52,6 @@ class ManagedResponse extends Response {
 
 	private bool $responseCachingEnabled = true;
 	private bool $httpCachingEnabled = true;
-	private bool $contentSecurityPolicyEnabled = true;
 	private bool $sendEtagAllowed = true;
 	private bool $sendLastModifiedAllowed = true;
 	private bool $serverPushAllowed = true;
@@ -178,20 +177,6 @@ class ManagedResponse extends Response {
 		$this->ensureNotFlushed();
 
 		$this->httpCachingEnabled = $httpCachingEnabled;
-	}
-
-	public function isContentSecurityPolicyEnabled(): bool {
-		return $this->contentSecurityPolicyEnabled;
-	}
-
-	/**
-	 * If false response cache configurations assigned over {@see self::setResponseCacheControl()} will be ignored.
-	 * @param bool $contentSecurityPolicyEnabled
-	 */
-	public function setContentSecurityPolicyEnabled(bool $contentSecurityPolicyEnabled): void {
-		$this->ensureNotFlushed();
-
-		$this->contentSecurityPolicyEnabled = $contentSecurityPolicyEnabled;
 	}
 
 	/**
@@ -470,7 +455,7 @@ class ManagedResponse extends Response {
 	}
 
 	private function applyHeaders(): void {
-		if ($this->contentSecurityPolicy !== null && $this->contentSecurityPolicyEnabled) {
+		if ($this->contentSecurityPolicy !== null) {
 			$this->contentSecurityPolicy->applyHeaders($this);
 		}
 	}

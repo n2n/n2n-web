@@ -22,4 +22,8 @@ enum PolicyDirective: string {
 	case WORKER_SRC = 'worker-src';
 	case FRAME_ANCESTORS = 'frame-ancestors';
 	case SANDBOX = 'sandbox';
+	case BASE_URI = 'base-uri';
+	case FORM_ACTION = 'form-action';
+	case REQUIRE_TRUSTED_TYPES_FOR = 'require-trusted-types-for';
+	case TRUSTED_TYPES = 'trusted-types';
 }

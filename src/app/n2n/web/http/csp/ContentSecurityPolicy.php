@@ -97,6 +97,27 @@ class ContentSecurityPolicy {
 		return new ContentSecurityPolicy(array_map(fn (Policy $p) => $p->copy(), $this->getPolicies()));
 	}
 
+	/**
+	 * Creates a policy which allows nothing: no resources, no scripts, no forms, no framing and a sandboxed
+	 * document. Meant for responses which are not supposed to be rendered as html page (e.g. json, xml, csv).
+	 *
+	 * <code>default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox;
+	 * require-trusted-types-for 'script'; trusted-types 'none'</code>
+	 */
+	static function createStrict(): ContentSecurityPolicy {
+		$none = new PolicySource('\'none\'');
+
+		return new ContentSecurityPolicy([
+			new Policy(PolicyDirective::DEFAULT_SRC, [$none]),
+			new Policy(PolicyDirective::BASE_URI, [$none]),
+			new Policy(PolicyDirective::FORM_ACTION, [$none]),
+			new Policy(PolicyDirective::FRAME_ANCESTORS, [$none]),
+			new Policy(PolicyDirective::SANDBOX),
+			new Policy(PolicyDirective::REQUIRE_TRUSTED_TYPES_FOR, [new PolicySource('\'script\'')]),
+			new Policy(PolicyDirective::TRUSTED_TYPES, [$none]),
+		]);
+	}
+
 	static function parse(string $str): ContentSecurityPolicy {
 		$parts = preg_split('/\s*;\s*/', trim($str));
 
