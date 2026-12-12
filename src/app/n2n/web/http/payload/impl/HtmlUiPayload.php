@@ -21,16 +21,23 @@
  */
 namespace n2n\web\http\payload\impl;
 
-use n2n\web\http\payload\BufferedPayload;
+use n2n\web\http\payload\CspBufferedPayload;
 use n2n\web\http\Response;
 use n2n\web\ui\SimpleBuildContext;
 use n2n\impl\web\ui\view\html\HtmlUtils;
+use n2n\web\http\csp\ContentSecurityPolicy;
 
-class HtmlUiPayload extends BufferedPayload {
+/**
+ * Sends a ui component as html. By default the response gets a strict content security policy
+ * ({@see ContentSecurityPolicy::createStrict()}), so the html can not run scripts, load resources or submit forms.
+ * Use {@see CspBufferedPayload::setContentSecurityPolicy()} to send another policy or none.
+ */
+class HtmlUiPayload extends CspBufferedPayload {
 	private $uiComponent;
 	
 	public function __construct($uiComponent) {
 		$this->uiComponent = $uiComponent;
+		parent::__construct();
 	}
 	
 	/**
@@ -46,6 +53,8 @@ class HtmlUiPayload extends BufferedPayload {
 	 * @see \n2n\web\http\payload\Payload::prepareForResponse()
 	 */
 	public function prepareForResponse(Response $response): void {
+		parent::prepareForResponse($response);
+
 		$response->setHeader('Content-Type: text/html; charset=utf-8');
 	}
 	

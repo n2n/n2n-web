@@ -21,17 +21,24 @@
  */
 namespace n2n\web\http\payload\impl;
 
-use n2n\web\http\payload\BufferedPayload;
+use n2n\web\http\payload\CspBufferedPayload;
 use n2n\web\http\Response;
 use n2n\util\type\ArgUtils;
+use n2n\web\http\csp\ContentSecurityPolicy;
 
-class XmlPayload extends BufferedPayload { 
+/**
+ * Sends xml. By default the response gets a strict content security policy
+ * ({@see ContentSecurityPolicy::createStrict()}).
+ */
+class XmlPayload extends CspBufferedPayload { 
 	private $simpleXmlElement;
 	
 	/**
 	 * @param \SimpleXMLElement|string $data
 	 */
 	public function __construct($data)  {
+		parent::__construct();
+
 		if ($data instanceof \SimpleXMLElement) {
 			$this->simpleXmlElement = $data;
 			return;
@@ -61,6 +68,8 @@ class XmlPayload extends BufferedPayload {
 	 * @see \n2n\web\http\payload\Payload::prepareForResponse()
 	 */
 	public function prepareForResponse(Response $response): void {
+		parent::prepareForResponse($response);
+
 		$response->setHeader('Content-type: text/xml');
 	}
 

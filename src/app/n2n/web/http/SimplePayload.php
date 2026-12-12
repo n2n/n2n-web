@@ -21,9 +21,15 @@
  */
 namespace n2n\web\http;
 
-use n2n\web\http\payload\BufferedPayload;
+use n2n\web\http\payload\CspBufferedPayload;
+use n2n\web\http\csp\ContentSecurityPolicy;
 
-class SimplePayload extends BufferedPayload {
+/**
+ * Sends contents of any content type. By default the response gets a strict content security policy
+ * ({@see ContentSecurityPolicy::createStrict()}), so the contents can not run scripts if opened directly in the
+ * browser. Use {@see self::setContentSecurityPolicy()} to send another policy or none.
+ */
+class SimplePayload extends CspBufferedPayload {
 	private $contentType;
 	private $contents = '';
 	/**
@@ -33,6 +39,7 @@ class SimplePayload extends BufferedPayload {
 	public function __construct($contentType, $contents = '') {
 		$this->contentType = $contentType;
 		$this->setBufferedContents($contents);
+		parent::__construct();
 	}
 	/**
 	 * @param string $contents
@@ -62,6 +69,8 @@ class SimplePayload extends BufferedPayload {
 	 * @see \n2n\web\http\payload\Payload::prepareForResponse()
 	 */
 	public function prepareForResponse(Response $response): void {
+		parent::prepareForResponse($response);
+
 		$response->setHeader('Content-Type: ' . $this->contentType);
 	}
 	/* (non-PHPdoc)

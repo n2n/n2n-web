@@ -24,6 +24,7 @@ namespace n2n\web\http\payload\impl;
 use n2n\web\http\payload\BufferedPayload;
 use n2n\web\http\Response;
 use n2n\util\StringUtils;
+use n2n\web\http\csp\ContentSecurityPolicy;
 
 class JsonPayload extends BufferedPayload { 
 	private $jsonString;
@@ -47,6 +48,7 @@ class JsonPayload extends BufferedPayload {
 	 */
 	public function prepareForResponse(Response $response): void {
 		$response->setHeader('Content-Type: application/json');
+		$response->setContentSecurityPolicy(ContentSecurityPolicy::createStrict());
 	}
 	
 	/* (non-PHPdoc)
