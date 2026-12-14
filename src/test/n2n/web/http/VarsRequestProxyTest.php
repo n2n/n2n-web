@@ -5,6 +5,7 @@ namespace n2n\web\http;
 use n2n\util\net\Cidr;
 use PHPUnit\Framework\TestCase;
 use n2n\core\config\WebConfig;
+use n2n\core\config\web\ProxyConfig as WebProxyConfig;
 
 class VarsRequestProxyTest extends TestCase {
 
@@ -112,9 +113,8 @@ class VarsRequestProxyTest extends TestCase {
 		$this->assertNull(ProxyConfig::fromWebConfig(new WebConfig()));
 
 		$trustedAddrs = [Cidr::create('10.0.0.0/8')];
-		$proxyConfig = ProxyConfig::fromWebConfig(new WebConfig(proxyEnabled: true,
-				proxyHostHeaderName: 'X-MY-HOST', proxyProtocolHeaderName: 'X-MY-PROTO',
-				proxyTrustedAddrs: $trustedAddrs));
+		$proxyConfig = ProxyConfig::fromWebConfig(new WebConfig(proxyConfig: new WebProxyConfig(true,
+				'X-MY-HOST', 'X-MY-PROTO', $trustedAddrs)));
 
 		$this->assertSame('X-MY-HOST', $proxyConfig->hostHeaderName);
 		$this->assertSame('X-MY-PROTO', $proxyConfig->protocolHeaderName);

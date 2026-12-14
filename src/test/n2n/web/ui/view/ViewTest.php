@@ -46,4 +46,18 @@ class ViewTest extends TestCase {
 
 		$this->createView(false)->prepareForResponse($response);
 	}
+
+	function testNosniff() {
+		foreach ([true, false] as $enabled) {
+			$headers = [];
+			$response = $this->createMock(Response::class);
+			$response->method('setHeader')->willReturnCallback(function (string $h) use (&$headers) {
+				$headers[] = $h;
+			});
+
+			$this->createView($enabled)->prepareForResponse($response);
+
+			$this->assertContains('X-Content-Type-Options: nosniff', $headers);
+		}
+	}
 }

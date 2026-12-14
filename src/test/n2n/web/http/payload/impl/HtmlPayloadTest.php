@@ -48,4 +48,18 @@ class HtmlPayloadTest extends TestCase {
 		$this->assertNull($htmlPayload->getContentSecurityPolicy());
 		$this->assertEmpty($this->prepare($htmlPayload));
 	}
+
+	function testNosniffEvenWithoutContentSecurityPolicy() {
+		foreach ([new HtmlPayload('<p>Hi</p>'), (new HtmlPayload('<p>Hi</p>'))->setContentSecurityPolicy(null)] as $htmlPayload) {
+			$headers = [];
+			$response = $this->createMock(Response::class);
+			$response->method('setHeader')->willReturnCallback(function (string $h) use (&$headers) {
+				$headers[] = $h;
+			});
+
+			$htmlPayload->prepareForResponse($response);
+
+			$this->assertContains('X-Content-Type-Options: nosniff', $headers);
+		}
+	}
 }

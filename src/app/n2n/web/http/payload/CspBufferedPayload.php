@@ -39,9 +39,11 @@ abstract class CspBufferedPayload extends BufferedPayload {
 	}
 
 	/**
-	 * Sets the content security policy on the response if there is one.
+	 * Sets <code>X-Content-Type-Options: nosniff</code>, so browsers stick to the sent content type, and the content
+	 * security policy on the response if there is one.
 	 */
 	public function prepareForResponse(Response $response): void {
+		$response->setHeader('X-Content-Type-Options: nosniff');
 		if ($this->contentSecurityPolicy !== null) {
 			$response->setContentSecurityPolicy($this->contentSecurityPolicy);
 		}

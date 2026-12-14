@@ -469,6 +469,7 @@ abstract class View extends BufferedPayload implements UiComponent {
 	 */
 	public function prepareForResponse(Response $response): void {
 		$response->setHeader('Content-Type: ' . $this->getContentType());
+		$response->setHeader('X-Content-Type-Options: nosniff');
 		if ($this->isContentSecurityPolicyEnabled()) {
 			$response->setContentSecurityPolicy(ContentSecurityPolicy::createStrict());
 		}
