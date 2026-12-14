@@ -2,7 +2,6 @@
 
 namespace n2n\web\ui\view;
 
-use n2n\core\config\WebConfig;
 use n2n\core\container\N2nContext;
 use n2n\core\module\Module;
 use n2n\web\http\csp\ContentSecurityPolicy;
@@ -11,12 +10,9 @@ use PHPUnit\Framework\TestCase;
 
 class ViewTest extends TestCase {
 
-	private function createView(bool $viewContentSecurityPolicyEnabled): View {
-		$n2nContext = $this->createMock(N2nContext::class);
-		$n2nContext->method('lookup')->with(WebConfig::class)
-				->willReturn(new WebConfig(viewContentSecurityPolicyEnabled: $viewContentSecurityPolicyEnabled));
-
-		return new class('script.php', 'view', $this->createMock(Module::class), $n2nContext) extends View {
+	private function createView(bool $contentSecurityPolicyEnabled): View {
+		$view = new class('script.php', 'view', $this->createMock(Module::class),
+				$this->createMock(N2nContext::class)) extends View {
 			public function isInitialized() {
 				return true;
 			}
@@ -25,6 +21,8 @@ class ViewTest extends TestCase {
 				return 'application/json';
 			}
 		};
+
+		return $view->setContentSecurityPolicyDisabled(!$contentSecurityPolicyEnabled);
 	}
 
 	function testStrictContentSecurityPolicyIfEnabled() {

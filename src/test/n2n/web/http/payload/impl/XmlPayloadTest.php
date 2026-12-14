@@ -43,9 +43,9 @@ class XmlPayloadTest extends TestCase {
 	}
 
 	function testNoContentSecurityPolicy() {
-		$xmlPayload = (new XmlPayload('<rss/>'))->setContentSecurityPolicy(null);
+		$xmlPayload = (new XmlPayload('<rss/>'))->setContentSecurityPolicyDisabled(true);
 
-		$this->assertNull($xmlPayload->getContentSecurityPolicy());
+		$this->assertTrue($xmlPayload->isContentSecurityPolicyDisabled());
 		$this->assertEmpty($this->prepare($xmlPayload));
 	}
 }

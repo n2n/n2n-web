@@ -41,12 +41,14 @@ class ViewFactory implements ThreadScoped {
 	private $viewClassNames;
 	private $viewClasses = array();
 	private $viewCacheStore;
+	private bool $viewContentSecurityPolicyEnabled = true;
 // 	private static $creationListeners = array();
 	
 	private function _init(N2nContext $n2nContext, WebConfig $webConfig, ViewCacheStore $viewCacheStore) {
 		$this->n2nContext = $n2nContext;
 		$this->viewClassNames = $webConfig->getViewClassNames();
 		$this->viewCacheStore = $viewCacheStore;
+		$this->viewContentSecurityPolicyEnabled = $webConfig->isViewContentSecurityPolicyEnabled();
 	}
 	
 	public function createFromCache($viewName, ViewCacheControl $viewCacheControl, ?Module $module = null) {
@@ -132,6 +134,9 @@ class ViewFactory implements ThreadScoped {
 				->newInstance($scriptPath, $viewName, $module, $this->n2nContext);
 		if ($params !== null) {
 			$view->setParams($params);
+		}
+		if (!$this->viewContentSecurityPolicyEnabled) {
+			$view->setContentSecurityPolicyDisabled(true);
 		}
 //		foreach (self::$creationListeners as $listener) {
 //			$listener($view);

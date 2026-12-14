@@ -42,9 +42,9 @@ class SimplePayloadTest extends TestCase {
 	}
 
 	function testNoContentSecurityPolicy() {
-		$simplePayload = (new SimplePayload('text/html', '<p>Hi</p>'))->setContentSecurityPolicy(null);
+		$simplePayload = (new SimplePayload('text/html', '<p>Hi</p>'))->setContentSecurityPolicyDisabled(true);
 
-		$this->assertNull($simplePayload->getContentSecurityPolicy());
+		$this->assertTrue($simplePayload->isContentSecurityPolicyDisabled());
 		$this->assertEmpty($this->prepare($simplePayload));
 	}
 }

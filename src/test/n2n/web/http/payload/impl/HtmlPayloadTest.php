@@ -43,14 +43,14 @@ class HtmlPayloadTest extends TestCase {
 	}
 
 	function testNoContentSecurityPolicy() {
-		$htmlPayload = (new HtmlPayload('<p>Hi</p>'))->setContentSecurityPolicy(null);
+		$htmlPayload = (new HtmlPayload('<p>Hi</p>'))->setContentSecurityPolicyDisabled(true);
 
-		$this->assertNull($htmlPayload->getContentSecurityPolicy());
+		$this->assertTrue($htmlPayload->isContentSecurityPolicyDisabled());
 		$this->assertEmpty($this->prepare($htmlPayload));
 	}
 
 	function testNosniffEvenWithoutContentSecurityPolicy() {
-		foreach ([new HtmlPayload('<p>Hi</p>'), (new HtmlPayload('<p>Hi</p>'))->setContentSecurityPolicy(null)] as $htmlPayload) {
+		foreach ([new HtmlPayload('<p>Hi</p>'), (new HtmlPayload('<p>Hi</p>'))->setContentSecurityPolicyDisabled(true)] as $htmlPayload) {
 			$headers = [];
 			$response = $this->createMock(Response::class);
 			$response->method('setHeader')->willReturnCallback(function (string $h) use (&$headers) {

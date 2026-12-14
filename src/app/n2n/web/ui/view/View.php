@@ -30,7 +30,7 @@ use n2n\core\N2N;
 use n2n\web\ui\UiComponent;
 use n2n\web\ui\UiException;
 use n2n\web\http\Response;
-use n2n\web\http\payload\BufferedPayload;
+use n2n\web\http\payload\CspBufferedPayload;
 use n2n\core\module\Module;
 use n2n\core\container\N2nContext;
 use n2n\util\type\ArgUtils;
@@ -47,10 +47,8 @@ use n2n\util\uri\UnavailableUrlException;
 use n2n\web\ui\BuildContext;
 use n2n\web\ui\SimpleBuildContext;
 use ReflectionClass;
-use n2n\web\http\csp\ContentSecurityPolicy;
-use n2n\core\config\WebConfig;
 
-abstract class View extends BufferedPayload implements UiComponent {
+abstract class View extends CspBufferedPayload implements UiComponent {
 	private $params = array();
 	private $stateObjs = array();
 	private $moduleNamespace;
@@ -73,7 +71,8 @@ abstract class View extends BufferedPayload implements UiComponent {
 	 * @param Module $module
 	 * @param N2nContext $n2nContext
 	 */
-	public final function __construct(private string $scriptPath, private string $name, Module $module, N2nContext $n2nContext) {
+	public function __construct(private string $scriptPath, private string $name, Module $module, N2nContext $n2nContext) {
+		parent::__construct();
 		$this->moduleNamespace = $module;
 		$this->n2nContext = $n2nContext;
 		$this->stateListeners = array();
@@ -461,31 +460,14 @@ abstract class View extends BufferedPayload implements UiComponent {
 				'httpContext' => $this->getHttpContext()));
 	}
 
-	/**
-	 * If the view content security policy is enabled ({@see WebConfig::isViewContentSecurityPolicyEnabled()}), a
-	 * strict content security policy ({@see ContentSecurityPolicy::createStrict()}) is set.
-	 *
-	 * @see n2n\web\http.Payload::prepareForResponse()
-	 */
 	public function prepareForResponse(Response $response): void {
 		$response->setHeader('Content-Type: ' . $this->getContentType());
-		$response->setHeader('X-Content-Type-Options: nosniff');
-		if ($this->isContentSecurityPolicyEnabled()) {
-			$response->setContentSecurityPolicy(ContentSecurityPolicy::createStrict());
-		}
+		parent::prepareForResponse($response);
 
 		if (!$this->isInitialized()) {
 			$this->initialize();
 		}
 	}
-	/**
-	 * @return bool true if views should send a content security policy
-	 * 		({@see WebConfig::isViewContentSecurityPolicyEnabled()}).
-	 */
-	protected function isContentSecurityPolicyEnabled(): bool {
-		return $this->getN2nContext()->lookup(WebConfig::class)->isViewContentSecurityPolicyEnabled();
-	}
-
 	/**
 	 * (non-PHPdoc)
 	 * @see n2n\web\http.Payload::toKownPayloadString()

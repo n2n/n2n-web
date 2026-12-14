@@ -27,10 +27,7 @@ use n2n\util\type\ArgUtils;
 use n2n\util\io\IoUtils;
 use n2n\util\ex\NotYetImplementedException;
 use n2n\util\io\Downloadable;
-use n2n\core\N2nVars;
 use n2n\web\http\csp\ContentSecurityPolicy;
-use n2n\web\http\csp\Policy;
-use n2n\web\http\csp\PolicyDirective;
 
 /**
  * Sends a file. The response is always sandboxed (<code>Content-Security-Policy: sandbox</code>) and the browser
@@ -51,15 +48,8 @@ class FilePayload extends ResourcePayload {
 	}
 	
 	public function prepareForResponse(Response $response): void {
-		$mimeType = N2nVars::getMimeTypeDetector()->getMimeTypeByExtension(pathinfo($this->downloadable->getName(), PATHINFO_EXTENSION))
-				?? $this->downloadable->getMimeType() ?? 'application/octet-stream';
+		$response->setHeader('Content-Type: ' . $this->downloadable->getMimeType());
 
-// 		if (isset($mimeType)) {
-			$response->setHeader('Content-Type: ' . $mimeType);
-// 		} else {
-// 			$response->setHeader('Content-Type: application/octet-stream');
-// 		}
-		
 		$response->setHeader('Content-Length: ' . $this->downloadable->getSize());
 		$response->setHeader('X-Content-Type-Options: nosniff');
 		$response->setHeader(ContentSecurityPolicy::HEADER_NAME . ': sandbox');

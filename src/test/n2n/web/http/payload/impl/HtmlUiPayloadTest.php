@@ -43,9 +43,9 @@ class HtmlUiPayloadTest extends TestCase {
 	}
 
 	function testNoContentSecurityPolicy() {
-		$htmlUiPayload = (new HtmlUiPayload('<p>Hi</p>'))->setContentSecurityPolicy(null);
+		$htmlUiPayload = (new HtmlUiPayload('<p>Hi</p>'))->setContentSecurityPolicyDisabled(true);
 
-		$this->assertNull($htmlUiPayload->getContentSecurityPolicy());
+		$this->assertTrue($htmlUiPayload->isContentSecurityPolicyDisabled());
 		$this->assertEmpty($this->prepare($htmlUiPayload));
 	}
 }

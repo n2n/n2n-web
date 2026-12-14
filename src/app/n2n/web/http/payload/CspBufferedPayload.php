@@ -8,44 +8,54 @@ use n2n\web\http\Response;
 /**
  * A {@see BufferedPayload} which sets a content security policy on the response. By default it is a strict policy
  * ({@see ContentSecurityPolicy::createStrict()}), so the contents can not run scripts, load resources or submit
- * forms if opened directly in the browser. Use {@see self::setContentSecurityPolicy()} to send another policy or none.
+ * forms if opened directly in the browser. Use {@see self::setContentSecurityPolicy()} to send another policy or
+ * {@see self::setContentSecurityPolicyDisabled()} to send none.
  *
  * Subclasses which override {@see self::prepareForResponse()} must call <code>parent::prepareForResponse()</code>
  * first.
  */
 abstract class CspBufferedPayload extends BufferedPayload {
 
-	private ?ContentSecurityPolicy $contentSecurityPolicy;
+	private ContentSecurityPolicy $contentSecurityPolicy;
+	private bool $contentSecurityPolicyDisabled = false;
 
 	function __construct() {
-		$this->contentSecurityPolicy = ContentSecurityPolicy::createStrict();
 	}
 
 	/**
-	 * @return ContentSecurityPolicy|null the policy which will be set on the response, null if none.
+	 * @return ContentSecurityPolicy the policy which will be set on the response.
 	 */
-	public function getContentSecurityPolicy(): ?ContentSecurityPolicy {
-		return $this->contentSecurityPolicy;
+	public function getContentSecurityPolicy(): ContentSecurityPolicy {
+		return $this->contentSecurityPolicy ??= ContentSecurityPolicy::createStrict();
 	}
 
 	/**
-	 * @param ContentSecurityPolicy|null $contentSecurityPolicy null if no content security policy should be set on the
-	 * 		response.
+	 * @param ContentSecurityPolicy $contentSecurityPolicy the policy which will be set on the response. Use
+	 * 		{@see self::setContentSecurityPolicyDisabled()} if no policy should be set.
 	 * @return $this
 	 */
-	public function setContentSecurityPolicy(?ContentSecurityPolicy $contentSecurityPolicy): static {
+	public function setContentSecurityPolicy(ContentSecurityPolicy $contentSecurityPolicy): static {
 		$this->contentSecurityPolicy = $contentSecurityPolicy;
 		return $this;
 	}
 
+	function setContentSecurityPolicyDisabled(bool $disabled): static {
+		$this->contentSecurityPolicyDisabled = $disabled;
+		return $this;
+	}
+
+	function isContentSecurityPolicyDisabled(): bool {
+		return $this->contentSecurityPolicyDisabled;
+	}
+
 	/**
 	 * Sets <code>X-Content-Type-Options: nosniff</code>, so browsers stick to the sent content type, and the content
-	 * security policy on the response if there is one.
+	 * security policy on the response unless it is disabled.
 	 */
 	public function prepareForResponse(Response $response): void {
 		$response->setHeader('X-Content-Type-Options: nosniff');
-		if ($this->contentSecurityPolicy !== null) {
-			$response->setContentSecurityPolicy($this->contentSecurityPolicy);
+		if (!$this->isContentSecurityPolicyDisabled()) {
+			$response->setContentSecurityPolicy($this->getContentSecurityPolicy());
 		}
 	}
 }
