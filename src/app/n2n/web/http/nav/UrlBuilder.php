@@ -23,47 +23,31 @@ namespace n2n\web\http\nav;
 
 use n2n\web\http\controller\ControllerContext;
 use n2n\util\uri\Url;
-use n2n\util\StringUtils;
 use n2n\core\container\N2nContext;
 use n2n\util\uri\Linkable;
 use n2n\util\uri\UnavailableUrlException;
-use n2n\util\type\TypeUtils;
 
 class UrlBuilder {
+	/**
+	 * Schemes which are allowed by default. Urls without scheme (relative urls) are always allowed.
+	 */
+	const DEFAULT_ALLOWED_SCHEMES = ['http', 'https', 'mailto', 'tel'];
 
 	/**
 	 * @param mixed $arg
 	 * @param N2nContext $n2nContext
 	 * @param ControllerContext $controllerContext
 	 * @param string $suggestedLabel
+	 * @param string[]|null $allowedSchemes see {@see self::buildUrl()}
 	 * @throws UnavailableUrlException
 	 * @throws \InvalidArgumentException
 	 * @return string
+	 * @deprecated use {@see self::buildUrl()} and convert the result to a string.
 	 */
 	public static function buildUrlStr($arg, ?N2nContext $n2nContext = null,
-			?ControllerContext $controllerContext = null, ?string &$suggestedLabel = null): string {
-		if ($arg === null) {
-			throw new UnavailableUrlException(false);
-		}
-
-		if (is_scalar($arg)) {
-			return (string) $arg;
-		}
-
-		if ($arg instanceof UrlComposer && $n2nContext !== null) {
-			return (string) $arg->toUrl($n2nContext, $controllerContext, $suggestedLabel);
-		}
-
-		if ($arg instanceof Linkable) {
-			return (string) $arg->toUrl($suggestedLabel);
-		}
-
-		try {
-			return StringUtils::strOf($arg);
-		} catch (\InvalidArgumentException $e) {
-			throw new \InvalidArgumentException('Invalid url expression: ' . TypeUtils::prettyValue($arg), 
-					0, $e);
-		}
+			?ControllerContext $controllerContext = null, ?string &$suggestedLabel = null,
+			?array $allowedSchemes = self::DEFAULT_ALLOWED_SCHEMES): string {
+		return (string) self::buildUrl($arg, $n2nContext, $controllerContext, $suggestedLabel, $allowedSchemes);
 	}
 
 	/**
@@ -71,26 +55,50 @@ class UrlBuilder {
 	 * @param N2nContext $n2nContext
 	 * @param ControllerContext $controllerContext
 	 * @param string $suggestedLabel
+	 * @param string[]|null $allowedSchemes schemes the url may have (case-insensitive). Urls without scheme
+	 * 		(relative urls) are always allowed. Pass null to disable the check.
 	 * @throws UnavailableUrlException
+	 * @throws \InvalidArgumentException if the url is invalid or its scheme is not allowed.
 	 * @return Url
 	 */
 	public static function buildUrl($arg, ?N2nContext $n2nContext = null,
-			?ControllerContext $controllerContext = null, ?string &$suggestedLabel = null): Url {
+			?ControllerContext $controllerContext = null, ?string &$suggestedLabel = null,
+			?array $allowedSchemes = self::DEFAULT_ALLOWED_SCHEMES): Url {
 		if ($arg === null) {
 			throw new UnavailableUrlException(false);
 		}
 
 		if ($arg instanceof UrlComposer && $n2nContext !== null) {
-			return $arg->toUrl($n2nContext, $controllerContext, $suggestedLabel);
+			$url = $arg->toUrl($n2nContext, $controllerContext, $suggestedLabel);
+		} else if ($arg instanceof Linkable) {
+			$url = $arg->toUrl($suggestedLabel);
+		} else {
+			$url = Url::create($arg, true);
 		}
 
-		if ($arg instanceof Linkable) {
-			return $arg->toUrl($suggestedLabel);
+		self::valScheme($url, $allowedSchemes);
+
+		return $url;
+	}
+
+	/**
+	 * @param Url $url
+	 * @param string[]|null $allowedSchemes
+	 * @throws \InvalidArgumentException
+	 */
+	private static function valScheme(Url $url, ?array $allowedSchemes): void {
+		if ($allowedSchemes === null || !$url->hasScheme()) {
+			return;
 		}
 
+		$scheme = mb_strtolower($url->getScheme());
+		foreach ($allowedSchemes as $allowedScheme) {
+			if ($scheme === mb_strtolower($allowedScheme)) {
+				return;
+			}
+		}
 
-		return Url::create($arg);
-		
-// 		throw new \InvalidArgumentException('Invalid url expression: ' . TypeUtils::prettyValue($arg));
+		throw new \InvalidArgumentException('Url scheme \'' . $url->getScheme() . '\' is not allowed. Allowed schemes: '
+				. implode(', ', $allowedSchemes));
 	}
 }
