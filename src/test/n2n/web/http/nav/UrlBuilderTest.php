@@ -33,7 +33,7 @@ class UrlBuilderTest extends TestCase {
 	}
 
 	function testDisallowedSchemes() {
-		foreach (['javascript:alert(1)', 'javascript:alert%281%29', 'JaVaScRiPt:alert%281%29', 'javascript://%0aalert(1)',
+		foreach (['javascript:alert(1)', 'javascript:alert%281%29', 'JaVaScRiPt:alert%281%29', 'javascript://example.com/%0aalert(1)',
 				'vbscript:msgbox', 'data:text/html,<script>alert(1)</script>', 'ftp://example.com/a'] as $str) {
 			try {
 				UrlBuilder::buildUrl($str);
