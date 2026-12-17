@@ -22,20 +22,19 @@
 namespace n2n\web\http\payload\impl;
 
 use n2n\web\http\Response;
-use n2n\web\http\payload\ResourcePayload;
+use n2n\web\http\payload\CspResourcePayload;
 use n2n\util\type\ArgUtils;
 use n2n\util\io\IoUtils;
 use n2n\util\ex\NotYetImplementedException;
 use n2n\util\io\Downloadable;
-use n2n\web\http\csp\ContentSecurityPolicy;
 
 /**
- * Sends a file. The response is always sandboxed (<code>Content-Security-Policy: sandbox</code>) and the browser
+ * Sends a file. By default the response is sandboxed (<code>Content-Security-Policy: sandbox</code>) and the browser
  * must not guess another content type (<code>X-Content-Type-Options: nosniff</code>). So a file opened directly in
  * the browser (e.g. an uploaded html or svg file) can be displayed but can not run scripts on the own origin.
- * Subresources like images, stylesheets or scripts embedded by a page are not affected by these headers.
+ * See {@see CspResourcePayload} to change or disable these headers.
  */
-class FilePayload extends ResourcePayload {
+class FilePayload extends CspResourcePayload {
 	private $downloadable;
 	private $attachment;
 	private $attachmentName;
@@ -48,11 +47,10 @@ class FilePayload extends ResourcePayload {
 	}
 	
 	public function prepareForResponse(Response $response): void {
-		$response->setHeader('Content-Type: ' . $this->downloadable->getMimeType());
+		parent::prepareForResponse($response);
 
+		$response->setHeader('Content-Type: ' . $this->downloadable->getMimeType());
 		$response->setHeader('Content-Length: ' . $this->downloadable->getSize());
-		$response->setHeader('X-Content-Type-Options: nosniff');
-		$response->setHeader(ContentSecurityPolicy::HEADER_NAME . ': sandbox');
 		
 		if ($this->attachment) {
 			$attachmentName = $this->attachmentName ?? $this->downloadable->getName();

@@ -3,13 +3,16 @@
 namespace n2n\web\http\payload\impl;
 
 use n2n\util\io\Downloadable;
+use n2n\web\http\csp\ContentSecurityPolicy;
+use n2n\web\http\csp\Policy;
+use n2n\web\http\csp\PolicyDirective;
 use n2n\web\http\Response;
 use PHPUnit\Framework\TestCase;
 
 class FilePayloadTest extends TestCase {
 
 	/**
-	 * @return string[] headers set by {@see FilePayload::prepareForResponse()}
+	 * @return string[] headers set by {@see FilePayload::prepareForResponse()}, including the content security policy
 	 */
 	private function prepare(FilePayload $filePayload): array {
 		$headers = [];
@@ -17,6 +20,10 @@ class FilePayloadTest extends TestCase {
 		$response->method('setHeader')->willReturnCallback(function (string $header) use (&$headers) {
 			$headers[] = $header;
 		});
+		$response->method('setContentSecurityPolicy')
+				->willReturnCallback(function (?ContentSecurityPolicy $csp) use (&$headers) {
+					$headers[] = $csp->toHeaderStr();
+				});
 
 		$filePayload->prepareForResponse($response);
 		return $headers;
@@ -58,5 +65,44 @@ class FilePayloadTest extends TestCase {
 		$this->assertContains('Content-Disposition: attachment;filename="report.html"', $headers);
 		$this->assertContains('X-Content-Type-Options: nosniff', $headers);
 		$this->assertContains('Content-Security-Policy: sandbox', $headers);
+	}
+
+	function testDefaultContentSecurityPolicy() {
+		$filePayload = new FilePayload($this->createDownloadable('upload.html', 'text/html'));
+
+		$this->assertEquals('Content-Security-Policy: sandbox', $filePayload->getContentSecurityPolicy()->toHeaderStr());
+		$this->assertFalse($filePayload->isContentSecurityPolicyDisabled());
+		$this->assertFalse($filePayload->isNoSniffDisabled());
+	}
+
+	function testCustomContentSecurityPolicy() {
+		$filePayload = (new FilePayload($this->createDownloadable('doc.pdf', 'application/pdf')))
+				->setContentSecurityPolicy(new ContentSecurityPolicy([new Policy(PolicyDirective::DEFAULT_SRC)]));
+		$headers = $this->prepare($filePayload);
+
+		$this->assertContains('Content-Security-Policy: default-src \'none\'', $headers);
+		$this->assertNotContains('Content-Security-Policy: sandbox', $headers);
+		$this->assertContains('X-Content-Type-Options: nosniff', $headers);
+	}
+
+	function testContentSecurityPolicyDisabled() {
+		$filePayload = (new FilePayload($this->createDownloadable('doc.pdf', 'application/pdf')))
+				->setContentSecurityPolicyDisabled(true);
+		$headers = $this->prepare($filePayload);
+
+		$this->assertTrue($filePayload->isContentSecurityPolicyDisabled());
+		$this->assertEmpty(array_filter($headers, fn ($h) => str_starts_with($h, 'Content-Security-Policy')));
+		$this->assertContains('X-Content-Type-Options: nosniff', $headers);
+	}
+
+	function testNoSniffDisabled() {
+		$filePayload = (new FilePayload($this->createDownloadable('upload.html', 'text/html')))
+				->setNoSniffDisabled(true);
+		$headers = $this->prepare($filePayload);
+
+		$this->assertTrue($filePayload->isNoSniffDisabled());
+		$this->assertNotContains('X-Content-Type-Options: nosniff', $headers);
+		$this->assertContains('Content-Security-Policy: sandbox', $headers);
+		$this->assertContains('Content-Type: text/html', $headers);
 	}
 }
