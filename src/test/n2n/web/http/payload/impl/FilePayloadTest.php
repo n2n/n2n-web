@@ -105,4 +105,39 @@ class FilePayloadTest extends TestCase {
 		$this->assertContains('Content-Security-Policy: sandbox', $headers);
 		$this->assertContains('Content-Type: text/html', $headers);
 	}
+
+	function testMimeTypeDetectedByExtensionDisabledByDefault() {
+		$filePayload = new FilePayload($this->createDownloadable('upload.html', 'text/plain'));
+		$headers = $this->prepare($filePayload);
+
+		$this->assertFalse($filePayload->isMimeTypeDetectedByExtension());
+		$this->assertContains('Content-Type: text/plain', $headers);
+	}
+
+	function testMimeTypeDetectedByExtension() {
+		$filePayload = (new FilePayload($this->createDownloadable('image.PNG', 'application/octet-stream')))
+				->setMimeTypeDetectedByExtension(true);
+		$headers = $this->prepare($filePayload);
+
+		$this->assertTrue($filePayload->isMimeTypeDetectedByExtension());
+		$this->assertContains('Content-Type: image/png', $headers);
+	}
+
+	/**
+	 * @dataProvider fileNamesWithoutKnownExtension
+	 */
+	function testMimeTypeDetectedByExtensionFallback(string $fileName) {
+		$filePayload = (new FilePayload($this->createDownloadable($fileName, 'application/pdf')))
+				->setMimeTypeDetectedByExtension(true);
+		$headers = $this->prepare($filePayload);
+
+		$this->assertContains('Content-Type: application/pdf', $headers);
+	}
+
+	static function fileNamesWithoutKnownExtension(): array {
+		return [
+			'no extension' => ['file'],
+			'unknown extension' => ['file.unknownext'],
+		];
+	}
 }

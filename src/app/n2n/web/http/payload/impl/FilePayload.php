@@ -27,6 +27,8 @@ use n2n\util\type\ArgUtils;
 use n2n\util\io\IoUtils;
 use n2n\util\ex\NotYetImplementedException;
 use n2n\util\io\Downloadable;
+use n2n\util\mime\MimeUtils;
+use n2n\util\io\fs\FsPath;
 
 /**
  * Sends a file. By default the response is sandboxed (<code>Content-Security-Policy: sandbox</code>) and the browser
@@ -38,6 +40,7 @@ class FilePayload extends CspResourcePayload {
 	private $downloadable;
 	private $attachment;
 	private $attachmentName;
+	private bool $mimeTypeDetectedByExtension = false;
 	
 	public function __construct(Downloadable $downlodable, bool $attachment = false, ?string $attachmentName = null) {
 		ArgUtils::valScalar($attachment, true, 'attachment');
@@ -46,10 +49,38 @@ class FilePayload extends CspResourcePayload {
 		$this->attachmentName = $attachmentName;
 	}
 	
+	/**
+	 * @param bool $mimeTypeDetectedByExtension if true, the mime type is first detected by the extension of the
+	 * 		downloadable's name extension ({@see MimeUtils::getMimeTypeByExtension()}). If the extension is missing
+	 *      or unknown, {@see Downloadable::getMimeType()} is used.
+	 */
+	function setMimeTypeDetectedByExtension(bool $mimeTypeDetectedByExtension): static {
+		$this->mimeTypeDetectedByExtension = $mimeTypeDetectedByExtension;
+		return $this;
+	}
+
+	function isMimeTypeDetectedByExtension(): bool {
+		return $this->mimeTypeDetectedByExtension;
+	}
+
+	private function determineMimeType(): string {
+		$extension = null;
+		if ($this->mimeTypeDetectedByExtension) {
+			$extension = (new FsPath($this->downloadable->getName()))->getExtension();
+		}
+
+		$mimeType = null;
+		if ($extension !== null) {
+			$mimeType = MimeUtils::getMimeTypeByExtension($extension);
+		}
+
+		return $mimeType ?? $this->downloadable->getMimeType();
+	}
+
 	public function prepareForResponse(Response $response): void {
 		parent::prepareForResponse($response);
 
-		$response->setHeader('Content-Type: ' . $this->downloadable->getMimeType());
+		$response->setHeader('Content-Type: ' . $this->determineMimeType());
 		$response->setHeader('Content-Length: ' . $this->downloadable->getSize());
 		
 		if ($this->attachment) {
