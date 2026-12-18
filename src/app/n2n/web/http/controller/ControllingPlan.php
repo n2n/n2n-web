@@ -32,6 +32,7 @@ use n2n\core\err\ThrowableModel;
 use n2n\web\dispatch\DispatchContext;
 use n2n\web\dispatch\map\CorruptedDispatchException;
 use n2n\web\http\BadRequestException;
+use n2n\core\config\WebConfig;
 
 class ControllingPlan {
 	const STATUS_READY = 'ready';
@@ -211,6 +212,16 @@ class ControllingPlan {
 	public function execute(): ExecutionResult {
 		if ($this->status !== self::STATUS_READY) {
 			throw new ControllingPlanException('ControllingPlan already executed.');
+		}
+
+		// This is a temporary solution and has to be improved.
+		// If $this->csrfTokenVerifier is set this means that csrf tokens are enabled and checked. And if csrf tokens
+		// are passed via cookie to the frontend, it is essential that the cookie is set if not present which must be
+		// checked in every request. Since this job is currently done by the session itself when it is started it must
+		// be started here
+		if ($this->csrfTokenVerifier !== null
+				&& null != $this->getHttpContext()->getN2nContext()->lookup(WebConfig::class)->getSessionCsrfTokenCookieName()) {
+			$this->httpContext->getSession()->start();
 		}
 
 		$dispatchContext = $this->httpContext->getN2nContext()->lookup(DispatchContext::class);
