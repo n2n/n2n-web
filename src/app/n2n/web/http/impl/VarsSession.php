@@ -86,7 +86,15 @@ class VarsSession implements Session {
 		IllegalStateException::assertTrue(!$this->started, 'Session already started');
 	}
 
-	function ensureStarted(): void {
+	function isStarted(): bool {
+		return $this->started;
+	}
+
+	function start(): void {
+		$this->ensureStarted();
+	}
+
+	private function ensureStarted(): void {
 		if ($this->started) {
 			return;
 		}

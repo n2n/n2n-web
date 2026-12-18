@@ -54,6 +54,15 @@ class SimpleSession implements Session {
 			$this->data[$this->applicationName][self::SESSION_CONTEXT_KEY] = array();
 		}
 	}
+
+	function isStarted(): bool {
+		return true;
+	}
+
+	function start(): void {
+
+	}
+
 	/**
 	 * 
 	 * @return string

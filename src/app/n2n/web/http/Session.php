@@ -25,6 +25,10 @@ use n2n\context\config\LookupSession;
 
 interface Session extends LookupSession {
 
+	function isStarted(): bool;
+
+	function start(): void;
+
 	/**
 	 * @param string $namespace
 	 * @param string $key
