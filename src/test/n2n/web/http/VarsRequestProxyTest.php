@@ -239,4 +239,45 @@ class VarsRequestProxyTest extends TestCase {
 		$this->expectException(IncompleRequestException::class);
 		$this->createRequest(['REMOTE_ADDR' => 'garbage'], null)->getClientIp();
 	}
+
+	function testDetermineAuthority() {
+		$authority = ProxySetting::determineAuthority("', evil.example, www.example.com:8443 ");
+		$this->assertSame('www.example.com', $authority->getHost());
+		$this->assertSame(8443, $authority->getPort());
+
+		$authority = ProxySetting::determineAuthority('[2001:db8::1]:8080');
+		$this->assertSame('[2001:db8::1]', $authority->getHost());
+		$this->assertSame(8080, $authority->getPort());
+
+		$this->assertSame('exämple.ch', ProxySetting::determineAuthority('exämple.ch')->getHost());
+
+		foreach ([null, '', 'www.example.com, ', "'", 'ex ample.com', 'user@www.example.com',
+				'www.example.com/path', 'www.example.com?x=1', 'www.example.com#x', 'ex<ample.com'] as $headerValue) {
+			$this->assertNull(ProxySetting::determineAuthority($headerValue), (string) $headerValue);
+		}
+	}
+
+	function testProxyHostWithPort() {
+		$request = $this->createRequest(['HTTP_X_FORWARDED_HOST' => 'www.example.com:8443',
+				'HTTP_X_FORWARDED_PROTO' => 'https'], self::proxySetting());
+
+		$this->assertHostUrl('https://www.example.com:8443', $request);
+	}
+
+	function testInvalidProxyHostFallsBack() {
+		foreach (["'", 'user@evil.example', 'evil.example/x', 'ex ample.com'] as $host) {
+			$request = $this->createRequest(['HTTP_X_FORWARDED_HOST' => $host], self::proxySetting());
+			$this->assertHostUrl('http://backend.local', $request);
+		}
+	}
+
+	function testDetermineProtocol() {
+		$this->assertSame('https', ProxySetting::determineProtocol('https'));
+		$this->assertSame('https', ProxySetting::determineProtocol("', http, HTTPS "));
+		$this->assertSame('http', ProxySetting::determineProtocol('HTTP'));
+
+		foreach ([null, '', 'https, ', 'javascript', 'ftp', "'"] as $headerValue) {
+			$this->assertNull(ProxySetting::determineProtocol($headerValue), (string) $headerValue);
+		}
+	}
 }

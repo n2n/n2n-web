@@ -117,7 +117,7 @@ class VarsRequest implements Request {
 		return $uploadDefinitions;
 	}
 	
-	private function initUrl(array $getVars) {
+	private function initUrl(array $getVars): void {
 		$requestUrl = $this->extractServerVar('REQUEST_URI');
 
 		$queryLength = isset($this->serverVars['QUERY_STRING'])
@@ -133,17 +133,18 @@ class VarsRequest implements Request {
 		$this->cmdPath = Path::create(mb_substr($requestUrl, mb_strlen($scriptDirName)), true);
 
 		$proxyProtocol = null;
-		$proxyHostName = null;
+		$proxyAuthority = null;
 		if ($this->isFromTrustedProxy()) {
-			$proxyProtocol = $this->findProxyProtocol();
-			$proxyHostName = ProxySetting::determineHeaderValue($this->getHeader($this->proxySetting->hostHeaderName));
+			$proxyProtocol = ProxySetting::determineProtocol($this->getHeader($this->proxySetting->protocolHeaderName));
+			$proxyAuthority = ProxySetting::determineAuthority($this->getHeader($this->proxySetting->hostHeaderName));
 		}
 
 		$protocol = $proxyProtocol ?? $this->serverVars['REQUEST_SCHEME']
 				?? (isset($this->serverVars['HTTPS']) && $this->serverVars['HTTPS'] != 'off'
 				&& $this->serverVars['HTTPS'] ? Request::PROTOCOL_HTTPS : Request::PROTOCOL_HTTP);
 
-		$hostName = $proxyHostName ?? $this->serverVars['HTTP_HOST'] ?? $this->extractServerVar('SERVER_NAME');
+		$authority = $proxyAuthority
+				?? Authority::create($this->serverVars['HTTP_HOST'] ?? $this->extractServerVar('SERVER_NAME'));
 		
 		$this->origMethodName = mb_strtoupper($this->extractServerVar('REQUEST_METHOD'));
 		try {
@@ -152,7 +153,7 @@ class VarsRequest implements Request {
 			$this->method = Method::GET;
 		}
 		
-		$this->requestedUrl = new Url($protocol, Authority::create($hostName), 
+		$this->requestedUrl = new Url($protocol, $authority, 
 				$this->cmdContextPath->ext($this->cmdPath), new Query($getVars));		
 	}	
 	
@@ -162,20 +163,6 @@ class VarsRequest implements Request {
 	public function isFromTrustedProxy(): bool {
 		return $this->proxySetting !== null
 				&& $this->proxySetting->isRemoteAddrAccepted($this->serverVars['REMOTE_ADDR'] ?? null);
-	}
-
-	private function findProxyProtocol(): ?string {
-		$protocol = ProxySetting::determineHeaderValue($this->getHeader($this->proxySetting->protocolHeaderName));
-		if ($protocol === null) {
-			return null;
-		}
-
-		$protocol = strtolower($protocol);
-		if ($protocol === Request::PROTOCOL_HTTP || $protocol === Request::PROTOCOL_HTTPS) {
-			return $protocol;
-		}
-
-		return null;
 	}
 
 	/**

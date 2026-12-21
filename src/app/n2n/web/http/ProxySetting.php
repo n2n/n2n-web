@@ -2,6 +2,7 @@
 
 namespace n2n\web\http;
 
+use n2n\util\uri\Authority;
 use n2n\core\config\WebConfig;
 use n2n\util\net\Cidr;
 use n2n\util\net\IpAddress;
@@ -92,6 +93,55 @@ class ProxySetting {
 		$values = explode(',', $headerValue);
 		$value = trim(end($values));
 		return $value === '' ? null : $value;
+	}
+
+	/**
+	 * Determines the protocol from the value of the protocol header (e.g. <code>X-Forwarded-Proto</code>). Like
+	 * {@see self::determineHeaderValue()}, only the rightmost value is used.
+	 *
+	 * @param string|null $headerValue
+	 * @return string|null {@see Request::PROTOCOL_HTTP} or {@see Request::PROTOCOL_HTTPS} (case-insensitive in the
+	 * 		header), or null if the value is missing or another protocol.
+	 */
+	static function determineProtocol(?string $headerValue): ?string {
+		$protocol = self::determineHeaderValue($headerValue);
+		if ($protocol === null) {
+			return null;
+		}
+
+		$protocol = strtolower($protocol);
+		if ($protocol === Request::PROTOCOL_HTTP || $protocol === Request::PROTOCOL_HTTPS) {
+			return $protocol;
+		}
+
+		return null;
+	}
+
+	/**
+	 * Determines host and port from the value of the host header (e.g. <code>X-Forwarded-Host</code>). Like
+	 * {@see self::determineHeaderValue()}, only the rightmost value is used.
+	 *
+	 * @param string|null $headerValue
+	 * @return Authority|null host and optional port, or null if the value is missing or invalid (e.g. invalid host
+	 * 		name, user info, path).
+	 */
+	static function determineAuthority(?string $headerValue): ?Authority {
+		$value = self::determineHeaderValue($headerValue);
+		if ($value === null) {
+			return null;
+		}
+
+		try {
+			$authority = Authority::parse($value);
+		} catch (ParseException $e) {
+			return null;
+		}
+
+		if (!$authority->hasHost() || $authority->hasUserInfo()) {
+			return null;
+		}
+
+		return $authority;
 	}
 
 	/**
