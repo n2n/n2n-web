@@ -21,6 +21,7 @@
  */
 namespace n2n\web\http;
 
+use n2n\util\net\IpAddress;
 use n2n\l10n\N2nLocale;
 use n2n\util\uri\Url;
 use n2n\util\uri\Path;
@@ -147,9 +148,10 @@ interface Request {
 	public function getUploadDefinitions(): array;
 		
 	/**
-	 * @return string 
+	 * @return IpAddress the address of the client. Behind a trusted reverse proxy, this is the address the proxy
+	 * 		reports and not the address of the proxy itself.
 	 */
-	public function getRemoteIp(): string;
+	public function getClientIp(): IpAddress;
 	
 	/**
 	 * @return AcceptRange

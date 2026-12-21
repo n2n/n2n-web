@@ -21,6 +21,8 @@
  */
 namespace n2n\web\http;
 
+use n2n\util\ex\ParseException;
+use n2n\util\net\IpAddress;
 use n2n\l10n\N2nLocale;
 use n2n\util\uri\Path;
 use n2n\util\uri\Url;
@@ -58,11 +60,11 @@ class VarsRequest implements Request {
 	private ?StatusException $prevStatusException = null;
 	
 	/**
-	 * @param ProxyConfig|null $proxyConfig if set, host and protocol are taken from the proxy headers for requests
-	 * 		from trusted addresses ({@see ProxyConfig::isTrusted()}). If null, proxy headers are ignored.
+	 * @param ProxySetting|null $proxySetting if set, host, protocol and remote ip are taken from the proxy headers for
+	 * 		requests from trusted addresses ({@see ProxySetting::isRemoteAddrAccepted()}). If null, proxy headers are ignored.
 	 */
 	public function __construct(array $serverVars, array $getVars, array $postVars, 
-			array $fileVars, private string $body, private ?ProxyConfig $proxyConfig = null) {
+			array $fileVars, private string $body, private ?ProxySetting $proxySetting = null) {
 		$this->serverVars = $serverVars;
 		$this->postQuery = new Query($postVars);
 		$this->uploadDefinitions = $this->extractUploadDefinitions($fileVars);
@@ -134,7 +136,7 @@ class VarsRequest implements Request {
 		$proxyHostName = null;
 		if ($this->isFromTrustedProxy()) {
 			$proxyProtocol = $this->findProxyProtocol();
-			$proxyHostName = $this->findProxyHeaderValue($this->proxyConfig->hostHeaderName);
+			$proxyHostName = ProxySetting::determineHeaderValue($this->getHeader($this->proxySetting->hostHeaderName));
 		}
 
 		$protocol = $proxyProtocol ?? $this->serverVars['REQUEST_SCHEME']
@@ -155,29 +157,15 @@ class VarsRequest implements Request {
 	}	
 	
 	/**
-	 * @return bool true if a {@see ProxyConfig} is set and the request comes from a trusted address.
+	 * @return bool true if a {@see ProxySetting} is set and the request comes from a trusted address.
 	 */
 	public function isFromTrustedProxy(): bool {
-		return $this->proxyConfig !== null
-				&& $this->proxyConfig->isTrusted($this->serverVars['REMOTE_ADDR'] ?? null);
-	}
-
-	/**
-	 * Proxies may append to existing headers (e.g. <code>https, http</code>). The first value is the one the
-	 * client-facing proxy has set, if it overwrites the header as it should.
-	 */
-	private function findProxyHeaderValue(string $headerName): ?string {
-		$value = $this->getHeader($headerName);
-		if ($value === null) {
-			return null;
-		}
-
-		$value = trim(explode(',', $value, 2)[0]);
-		return $value === '' ? null : $value;
+		return $this->proxySetting !== null
+				&& $this->proxySetting->isRemoteAddrAccepted($this->serverVars['REMOTE_ADDR'] ?? null);
 	}
 
 	private function findProxyProtocol(): ?string {
-		$protocol = $this->findProxyHeaderValue($this->proxyConfig->protocolHeaderName);
+		$protocol = ProxySetting::determineHeaderValue($this->getHeader($this->proxySetting->protocolHeaderName));
 		if ($protocol === null) {
 			return null;
 		}
@@ -585,11 +573,27 @@ class VarsRequest implements Request {
 // 	}
 	
 	/**
-	 * {@inheritDoc}
-	 * @see \n2n\web\http\Request::getRemoteIp()
+	 * @deprecated use {@see self::getClientIp()}
 	 */
 	public function getRemoteIp(): string {
-		return $this->extractServerVar('REMOTE_ADDR');
+		return $this->getClientIp()->__toString();
+	}
+
+	public function getClientIp(): IpAddress {
+		if ($this->isFromTrustedProxy()) {
+			$headerValue = $this->getHeader($this->proxySetting->remoteAddrHeaderName);
+			if ($headerValue !== null
+					&& null !== ($clientAddr = $this->proxySetting->determineClientAddr($headerValue))) {
+				return $clientAddr;
+			}
+		}
+
+		$remoteAddr = $this->extractServerVar('REMOTE_ADDR');
+		try {
+			return IpAddress::parse($remoteAddr);
+		} catch (ParseException $e) {
+			throw new IncompleRequestException('Invalid Server-Variable REMOTE_ADDR: ' . $remoteAddr, 0, $e);
+		}
 	}
 	
 	/**

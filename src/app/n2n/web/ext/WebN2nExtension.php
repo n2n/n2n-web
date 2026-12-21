@@ -23,7 +23,7 @@ namespace n2n\web\ext;
 
 use n2n\core\container\impl\AppN2nContext;
 use n2n\web\http\VarsRequest;
-use n2n\web\http\ProxyConfig;
+use n2n\web\http\ProxySetting;
 use n2n\web\http\impl\VarsSession;
 use n2n\web\http\controller\ControllerRegistry;
 use n2n\core\N2N;
@@ -91,7 +91,7 @@ class WebN2nExtension implements ConfigN2nExtension {
 		$phpVars = $appN2nContext->getPhpVars();
 		$appConfig = $appN2nContext->getAppConfig();
 		$request = new VarsRequest($phpVars->server, $phpVars->get, $phpVars->post, $phpVars->files,
-				IoUtils::getContents('php://input'), ProxyConfig::fromWebConfig($appConfig->web()));
+				IoUtils::getContents('php://input'), ProxySetting::fromWebConfig($appConfig->web()));
 		$request->legacyN2nContext = $appN2nContext;
 
 		$session = $this->createSession($appN2nContext);

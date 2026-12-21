@@ -21,6 +21,7 @@
  */
 namespace n2n\web\http;
 
+use n2n\util\net\IpAddress;
 use n2n\l10n\N2nLocale;
 use n2n\util\uri\Path;
 use n2n\util\uri\Url;
@@ -53,7 +54,7 @@ class SimpleRequest implements Request {
 	private $assetsDirName;
 	private $protocolVersion;
 	private $subsystem;
-	private $remoteIp;
+	private ?IpAddress $clientIp = null;
 	
 	public function __construct(Url $contextUrl) {
 		ArgUtils::assertTrue($contextUrl->getAuthority()->getHost()  !== null && $contextUrl->getQuery()->isEmpty()
@@ -370,19 +371,30 @@ class SimpleRequest implements Request {
 	}
 	
 	/**
-	 * {@inheritDoc}
-	 * @see \n2n\web\http\Request::getRemoteIp()
+	 * @deprecated use {@see self::getClientIp()}
 	 */
 	function getRemoteIp(): string {
-		if ($this->remoteIp !== null) {
-			return $this->remoteIp;
-		}
-		
-		throw new IllegalStateException('Remote ip not defined.');
+		return $this->getClientIp()->__toString();
 	}
 	
+	/**
+	 * @deprecated use {@see self::setClientIp()}
+	 */
 	function setRemoteIp(string $remoteIp) {
-		$this->remoteIp = $remoteIp;
+		$this->setClientIp(IpAddress::create($remoteIp));
+	}
+
+	function setClientIp(?IpAddress $clientIp): static {
+		$this->clientIp = $clientIp;
+		return $this;
+	}
+
+	function getClientIp(): IpAddress {
+		if ($this->clientIp !== null) {
+			return $this->clientIp;
+		}
+
+		throw new IllegalStateException('Client ip not defined.');
 	}
 	
 	/**
@@ -396,12 +408,10 @@ class SimpleRequest implements Request {
 		
 		throw new IllegalStateException('Request contains no body.');
 	}
-	
-	/**
-	 * @param string $body
-	 */
-	function setBody(?string $body) {
+
+	function setBody(?string $body): static {
 		$this->body = $body;
+		return $this;
 	}
 
 	private $bestN2nLocale = null;
