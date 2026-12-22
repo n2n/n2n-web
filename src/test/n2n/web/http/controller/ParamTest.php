@@ -145,7 +145,7 @@ class ParamTest extends TestCase {
 		$this->assertSame("ab\xff", $param->getRawValue());
 		$this->assertSame('', (string) $param);
 		$this->assertFalse($param->isNotEmptyString());
-		$this->assertFalse($param->isEmptyString());
+		$this->assertTrue($param->isEmptyString());
 		$this->assertFalse($param->isNumeric());
 
 		try {
