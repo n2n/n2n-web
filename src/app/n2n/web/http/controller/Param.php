@@ -211,7 +211,8 @@ abstract class Param {
 	}
 	
 	public function isEmptyString(): bool {
-		return $this->value === '';
+		// convertNonPrintables converts '' to null
+		return $this->value === null;
 	}
 	
 	public function isNotEmptyString(): bool {
