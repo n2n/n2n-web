@@ -145,8 +145,14 @@ class ParamTest extends TestCase {
 		$this->assertSame("ab\xff", $param->getRawValue());
 		$this->assertSame('', (string) $param);
 		$this->assertFalse($param->isNotEmptyString());
-		$this->assertTrue($param->isEmptyString());
+		$this->assertFalse($param->isEmptyString());
 		$this->assertFalse($param->isNumeric());
+
+		try {
+			$param->toIntOrNull();
+			$this->fail('StatusException expected');
+		} catch (StatusException $e) {
+		}
 
 		try {
 			$param->toNotEmptyString();
@@ -162,6 +168,110 @@ class ParamTest extends TestCase {
 
 		$this->expectException(StatusException::class);
 		$param->parseJson();
+	}
+
+	function testToString() {
+		$this->assertSame('Grüezi', (new ParamGet('Grüezi'))->toString());
+		$this->assertSame("a\tb\r\n", (new ParamGet("a\tb\r\n"))->toString());
+		$this->assertSame('', (new ParamGet(''))->toString());
+
+		foreach (["ab\xff", "a\0b", "a\x1bb", ['a']] as $rawValue) {
+			try {
+				(new ParamGet($rawValue))->toString(400);
+				$this->fail('StatusException expected');
+			} catch (StatusException $e) {
+				$this->assertSame(400, $e->getStatus());
+			}
+		}
+	}
+
+	function testToCleanString() {
+		$this->assertSame('Grüezi', (new ParamGet('Grüezi'))->toCleanString());
+		$this->assertSame("a\tb\r\n", (new ParamGet("a\tb\r\n"))->toCleanString());
+		$this->assertSame('', (new ParamGet(''))->toCleanString());
+
+		foreach (["ab\xff", "a\0b", "a\x1bb", ['a']] as $rawValue) {
+			try {
+				(new ParamGet($rawValue))->toCleanString(400);
+				$this->fail('StatusException expected');
+			} catch (StatusException $e) {
+				$this->assertSame(400, $e->getStatus());
+			}
+		}
+	}
+
+	function testEmptyString() {
+		$param = new ParamGet('');
+
+		$this->assertTrue($param->isEmptyString());
+		$this->assertFalse($param->isNotEmptyString());
+		$this->assertNull($param->toIntOrNull());
+		$this->assertNull($param->toFloatOrNull());
+		$this->assertNull($param->toNotEmptyStringOrNull());
+
+		$this->assertFalse((new ParamGet(' '))->isEmptyString());
+	}
+
+	function testNonPrintablesRejected() {
+		$param = new ParamGet("a\0b");
+
+		$this->assertFalse($param->isNotEmptyString());
+		$this->assertSame('ab', $param->getValue());
+		$this->assertSame('ab', (string) $param);
+
+		foreach (['toNotEmptyString', 'toNotEmptyStringOrNull', 'splitToStringArray', 'parseJson'] as $method) {
+			try {
+				$param->$method();
+				$this->fail('StatusException expected: ' . $method);
+			} catch (StatusException $e) {
+			}
+		}
+	}
+
+	function testToCleanStringArray() {
+		$this->assertSame(['a' => 'Grüezi', 'b' => "x\ty"],
+				(new ParamGet(['a' => 'Grüezi', 'b' => "x\ty"]))->toCleanStringArray());
+		$this->assertSame(['a', 'b'], (new ParamGet(['a', 'b']))->toStringArray());
+
+		foreach (['a', ['a' => "x\0y"], ["a\0" => 'x'], ['a' => "x\xff"], ['a' => ['nested']]] as $rawValue) {
+			try {
+				(new ParamGet($rawValue))->toCleanStringArray(400);
+				$this->fail('StatusException expected');
+			} catch (StatusException $e) {
+				$this->assertSame(400, $e->getStatus());
+			}
+		}
+	}
+
+	function testToNotEmptyStringArray() {
+		$this->assertSame(['a', 'b'], (new ParamGet(['a', 'b']))->toNotEmptyStringArray());
+
+		foreach ([['a', ''], ['a', "\0"], 'a'] as $rawValue) {
+			try {
+				(new ParamGet($rawValue))->toNotEmptyStringArray();
+				$this->fail('StatusException expected');
+			} catch (StatusException $e) {
+			}
+		}
+	}
+
+	function testToIntArray() {
+		$this->assertSame(['a' => 1, 'b' => 2], (new ParamGet(['a' => '1', 'b' => '2']))->toIntArray());
+
+		foreach ([['1', "2\0"], ["a\0" => '1'], ['1', 'x'], '1'] as $rawValue) {
+			try {
+				(new ParamGet($rawValue))->toIntArray();
+				$this->fail('StatusException expected');
+			} catch (StatusException $e) {
+			}
+		}
+	}
+
+	function testToArray() {
+		$this->assertSame(['a' => ['b' => 'c']], (new ParamGet(['a' => ['b' => 'c']]))->toArray());
+
+		$this->expectException(StatusException::class);
+		(new ParamGet(['a' => ['b' => "c\0"]]))->toArray();
 	}
 }
 

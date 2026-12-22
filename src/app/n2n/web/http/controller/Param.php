@@ -47,16 +47,22 @@ use n2n\util\type\TypeUtils;
 
 abstract class Param {
 	/**
-	 * Null if {@see StringUtils::convertNonPrintables()} removes all characters.
-	 */
-	private string|array|null $value;
-
-	/**
 	 * 
 	 * @param string|array $rawValue
 	 */
 	public function __construct(private string|array $rawValue) {
-		$this->value = StringUtils::convertNonPrintables($rawValue);
+	}
+
+	/**
+	 * @return bool true if the raw value (including array keys and nested values) is valid UTF-8 and contains no
+	 * 		non-printable characters (tab, CR and LF are allowed; see {@see StringUtils::convertNonPrintables()}).
+	 */
+	private function isClean(): bool {
+		try {
+			return StringUtils::convertNonPrintables($this->rawValue) === $this->rawValue;
+		} catch (\InvalidArgumentException $e) {
+			return false;
+		}
 	}
 
 	/**
@@ -72,9 +78,25 @@ abstract class Param {
 
 	/**
 	 * @throws StatusException
+	 * @deprecated use {@see self::toCleanString()}
 	 */
 	function toString(int $rejectStatus = Response::STATUS_404_NOT_FOUND): string {
-		return $this->val(TypeConstraints::string(), $rejectStatus);
+		return $this->toCleanString($rejectStatus);
+	}
+
+	/**
+	 * @return string the param, which contains only printable characters (tab, CR and LF are allowed; see
+	 * 		{@see StringUtils::convertNonPrintables()}).
+	 * @throws StatusException if the param is not a string (e.g. an array), not valid UTF-8 or contains
+	 * 		non-printable characters.
+	 */
+	function toCleanString(int $rejectStatus = Response::STATUS_404_NOT_FOUND): string {
+		$rawValue = $this->val(TypeConstraints::string(), $rejectStatus);
+		if (!$this->isClean()) {
+			throw new StatusException($rejectStatus, 'Param is not valid UTF-8 or contains non-printable characters.');
+		}
+
+		return $rawValue;
 	}
 
 	/**
@@ -119,7 +141,7 @@ abstract class Param {
 	 * @deprecated use {@link self::toInt()}
 	 */
 	public function toIntOrReject($status = Response::STATUS_404_NOT_FOUND) {
-		if (false !== ($value = filter_var($this->value, FILTER_VALIDATE_INT))) {
+		if (false !== ($value = filter_var($this->rawValue, FILTER_VALIDATE_INT))) {
 			return $value;
 		}
 		
@@ -142,7 +164,7 @@ abstract class Param {
 	 * @deprecated use {@link self::toFloat()}
 	 */
 	public function toFloatOrReject($status = Response::STATUS_404_NOT_FOUND) {
-		if (false !== ($value = filter_var($this->value, FILTER_VALIDATE_FLOAT))) {
+		if (false !== ($value = filter_var($this->rawValue, FILTER_VALIDATE_FLOAT))) {
 			return $value;
 		}
 		
@@ -161,7 +183,7 @@ abstract class Param {
 	}
 
 	public function isNumeric(): bool {
-		return is_numeric($this->value);
+		return is_numeric($this->rawValue);
 	}
 
 	/**
@@ -189,14 +211,14 @@ abstract class Param {
 	public function toNumeric($status = Response::STATUS_404_NOT_FOUND): string {
 		$this->rejectIfNotNumeric();
 		
-		return $this->value;
+		return $this->rawValue;
 	}
 
 	/**
 	 * @throws StatusException
 	 */
 	public function rejectIfNot($value, $status = Response::STATUS_404_NOT_FOUND): void {
-		if ($this->value === $value) return;
+		if ($this->rawValue === $value) return;
 		
 		throw new StatusException($status, 'Param invalid');
 	}
@@ -211,17 +233,17 @@ abstract class Param {
 	}
 	
 	public function isEmptyString(): bool {
-		// convertNonPrintables converts '' to null
-		return $this->value === null;
+		return $this->rawValue === '';
 	}
 	
+	/**
+	 * @return bool true if the param is a not empty string which is valid UTF-8 and contains no non-printable
+	 * 		characters.
+	 */
 	public function isNotEmptyString(): bool {
-		return is_scalar($this->value) && mb_strlen($this->value) > 0;
+		return is_string($this->rawValue) && $this->rawValue !== '' && $this->isClean();
 	}
 	
-	private function valNotEmptyString($value): bool {
-		return is_scalar($value) && mb_strlen($value) > 0;
-	}
 
 	/**
 	 * @param int $status
@@ -255,7 +277,7 @@ abstract class Param {
 	public function toNotEmptyString(int $status = Response::STATUS_404_NOT_FOUND): string {
 		$this->rejectIfNotNotEmptyString($status);
 		
-		return $this->value;
+		return $this->rawValue;
 	}
 
 	/**
@@ -277,15 +299,23 @@ abstract class Param {
 	 * @throws StatusException
 	 */
 	public function toArray(int $rejectStatus = Response::STATUS_404_NOT_FOUND): array {
-		if (is_array($this->value)) {
-			return $this->value;
+		if (!is_array($this->rawValue)) {
+			throw new StatusException($rejectStatus, 'Param not array');
 		}
-		
-		throw new StatusException($rejectStatus, 'Param not array');
+
+		if (!$this->isClean()) {
+			throw new StatusException($rejectStatus, 'Param is not valid UTF-8 or contains non-printable characters.');
+		}
+
+		return $this->rawValue;
 	}
 
+	/**
+	 * @return array|string|null the value with non-printable characters removed, null if it is not valid UTF-8.
+	 * @deprecated use a typed method like {@see self::toCleanString()} or {@see self::toCleanStringArray()}
+	 */
 	public function getValue(): array|string|null {
-		return $this->value;
+		return StringUtils::convertNonPrintables($this->rawValue);
 	}
 
 
@@ -293,29 +323,38 @@ abstract class Param {
 	 * @param int $status
 	 * @return array
 	 * @throws StatusException
-	 * @deprecated use {@see self::toStringArray()}
+	 * @deprecated use {@see self::toCleanStringArray()}
 	 */
 	public function toStringArrayOrReject(int $status = Response::STATUS_404_NOT_FOUND): array {
-		return $this->toStringArray($status);
+		return $this->toCleanStringArray($status);
 	}
 	
 	/**
 	 * @param int $rejectStatus
 	 * @return array
 	 * @throws StatusException
+	 * @deprecated use {@see self::toCleanStringArray()}
 	 */
 	public function toStringArray(int $rejectStatus = Response::STATUS_404_NOT_FOUND): array {
-		if (!is_array($this->value)) {
-			throw new StatusException($rejectStatus);
-		}
+		return $this->toCleanStringArray($rejectStatus);
+	}
 
-		foreach ($this->value as $fieldValue) {
+	/**
+	 * @param int $rejectStatus
+	 * @return string[]
+	 * @throws StatusException if the param is not an array of strings or keys or values are not valid UTF-8 or
+	 * 		contain non-printable characters.
+	 */
+	public function toCleanStringArray(int $rejectStatus = Response::STATUS_404_NOT_FOUND): array {
+		$values = $this->toArray($rejectStatus);
+
+		foreach ($values as $fieldValue) {
 			if (!is_string($fieldValue)) {
-				throw new StatusException($rejectStatus);
+				throw new StatusException($rejectStatus, 'Param not string array');
 			}
 		}
-		
-		return $this->value;
+
+		return $values;
 	}
 	
 	/**
@@ -334,13 +373,9 @@ abstract class Param {
 	 * @return array
 	 */
 	public function toIntArray(int $status = Response::STATUS_404_NOT_FOUND): array {
-		if (!is_array($this->value)) {
-			throw new StatusException($status);
-		}
-	
 		$values = array();
 		
-		foreach ($this->value as $key => $fieldValue) {
+		foreach ($this->toArray($status) as $key => $fieldValue) {
 			if (false !== ($value = filter_var($fieldValue, FILTER_VALIDATE_INT))) {
 				$values[$key] = $value;
 				continue;
@@ -376,7 +411,7 @@ abstract class Param {
 			int $status = Response::STATUS_404_NOT_FOUND): array {
 		$this->rejectIfNotNotEmptyString();
 		
-		$values = explode($separator, $this->value);
+		$values = explode($separator, $this->rawValue);
 		
 		if (!$sorted) return $values;
 		
@@ -411,7 +446,7 @@ abstract class Param {
 		$this->rejectIfNotNotEmptyString();
 		
 		$values = array();
-		foreach (explode($separator, $this->value) as $key => $fieldValue) {
+		foreach (explode($separator, $this->rawValue) as $key => $fieldValue) {
 			if (false !== ($value = filter_var($fieldValue, FILTER_VALIDATE_INT))) {
 				$values[$key] = $value;
 				continue;
@@ -449,13 +484,13 @@ abstract class Param {
 	 * @throws StatusException
 	 */
 	public function toNotEmptyStringArray(int $errStatus = Response::STATUS_404_NOT_FOUND): array {
-		$values = $this->toArray($errStatus);
+		$values = $this->toCleanStringArray($errStatus);
 		foreach ($values as $value) {
-			if (!self::valNotEmptyString($value)) {
+			if ($value === '') {
 				throw new StatusException($errStatus);
 			}
 		}
-		return $this->value;
+		return $values;
 	}
 	
 	/**
@@ -536,7 +571,7 @@ abstract class Param {
 	 * @return string
 	 */
 	public function __toString(): string {
-		return StringUtils::strOf($this->value);
+		return StringUtils::strOf(StringUtils::convertNonPrintables($this->rawValue));
 	}
 
 	function getRawValue(): array|string {
@@ -549,7 +584,7 @@ abstract class Param {
 	function parseDateTimeImmutable(int $errStatus = Response::STATUS_400_BAD_REQUEST): DateTimeImmutable {
 		try {
 			return DateUtils::createDateTimeImmutableFromFormat(DateUtils::SQL_DATE_TIME_FORMAT,
-					$this->toString($errStatus));
+					$this->toCleanString($errStatus));
 		} catch (DateParseException $e) {
 			throw new StatusException($errStatus, previous: $e);
 		}
@@ -563,7 +598,7 @@ abstract class Param {
 	 * @return T
 	 */
 	function toStringValueObject(string $className, int $rejectStatus = Response::STATUS_404_NOT_FOUND): mixed {
-		return $this->parseValueObject($this->toString($rejectStatus), $className, StringValueObject::class,
+		return $this->parseValueObject($this->toCleanString($rejectStatus), $className, StringValueObject::class,
 				$rejectStatus);
 	}
 
