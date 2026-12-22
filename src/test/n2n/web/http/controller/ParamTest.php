@@ -137,5 +137,31 @@ class ParamTest extends TestCase {
 		(new ParamGet('blubb')->toStringValueObject(MockedSecretValueObject::class));
 	}
 
+
+	function testInvalidUtf8() {
+		$param = new ParamGet("ab\xff");
+
+		$this->assertNull($param->getValue());
+		$this->assertSame("ab\xff", $param->getRawValue());
+		$this->assertSame('', (string) $param);
+		$this->assertFalse($param->isNotEmptyString());
+		$this->assertFalse($param->isEmptyString());
+		$this->assertFalse($param->isNumeric());
+
+		try {
+			$param->toNotEmptyString();
+			$this->fail('StatusException expected');
+		} catch (StatusException $e) {
+		}
+
+		try {
+			$param->toIntOrReject();
+			$this->fail('StatusException expected');
+		} catch (StatusException $e) {
+		}
+
+		$this->expectException(StatusException::class);
+		$param->parseJson();
+	}
 }
 

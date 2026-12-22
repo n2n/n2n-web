@@ -46,7 +46,10 @@ use n2n\spec\valobj\err\IllegalValueException;
 use n2n\util\type\TypeUtils;
 
 abstract class Param {
-	private string|array $value;
+	/**
+	 * Null if {@see StringUtils::convertNonPrintables()} fails, e.g. because the raw value is not valid UTF-8.
+	 */
+	private string|array|null $value;
 
 	/**
 	 * 
@@ -474,8 +477,10 @@ abstract class Param {
 	 */
 	public function parseJson(int $errStatus = Response::STATUS_400_BAD_REQUEST, bool $assoc = true,
 			bool $nonComplexRootAllowed = false): object|array {
+		$jsonStr = $this->toNotEmptyString($errStatus);
+
 		try {
-			$value = StringUtils::jsonDecode($this->value, $assoc);
+			$value = StringUtils::jsonDecode($jsonStr, $assoc);
 		} catch (\n2n\util\JsonDecodeFailedException $e) {
 			throw new StatusException($errStatus, null, null, $e);
 		}
@@ -530,7 +535,7 @@ abstract class Param {
 	 * @return string
 	 */
 	public function __toString(): string {
-		return $this->value;
+		return StringUtils::strOf($this->value);
 	}
 
 	function getRawValue(): array|string {
