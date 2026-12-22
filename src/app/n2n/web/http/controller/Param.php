@@ -47,7 +47,7 @@ use n2n\util\type\TypeUtils;
 
 abstract class Param {
 	/**
-	 * Null if {@see StringUtils::convertNonPrintables()} fails, e.g. because the raw value is not valid UTF-8.
+	 * Null if {@see StringUtils::convertNonPrintables()} removes all characters.
 	 */
 	private string|array|null $value;
 
